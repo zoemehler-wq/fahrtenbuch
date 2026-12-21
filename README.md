@@ -45,6 +45,9 @@ Doppelte Fahrten werden automatisch übersprungen.
   Die PIN wird nur verschlüsselt (als Hash) gespeichert.
   **PIN vergessen:** Die App lässt sich nur zurücksetzen. Dabei werden alle Fahrten gelöscht.
   Danach holst du sie über die Excel-Sicherung zurück.
+- **Unterschrift:** Einstellungen → „Unterschrift hinzufügen“. Sie wird nur auf dem Handy
+  gespeichert und automatisch ins PDF eingesetzt (abschaltbar). Sie ist nicht Teil der
+  Excel-Sicherung und muss auf einem neuen Handy neu hinterlegt werden.
 - **Standort als Start:** Ortsknopf neben dem Startfeld. Die App fragt den Standort nur ab,
   um das Startfeld auszufüllen, und speichert ihn nicht. Zuerst sucht sie unter schon benutzten
   Adressen in der Nähe (ohne Internet). Nur sonst fragt sie TomTom, im Datenschutz-Modus mit

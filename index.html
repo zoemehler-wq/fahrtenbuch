@@ -146,6 +146,8 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
 .locbtn{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--accInk);background:var(--accSoft);border-color:transparent}
 .locbtn.busy{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.35}}
+#sig-canvas{display:block;width:100%;height:180px;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
+.sigimg{display:block;max-width:100%;height:auto;max-height:110px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 </style></head><body>
 
@@ -201,6 +203,15 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
     <div><button class="ghost" data-a="ttest" style="width:100%">Schlüssel testen</button></div>
   </div><p class="muted" id="tt-res" style="margin-bottom:0"></p>
   <label class="chk"><input type="checkbox" id="s-privtt"><span><b>Datenschutz:</b> Hausnummern nicht an TomTom senden. TomTom bekommt nur Straße und Ort, die km sind dadurch minimal ungenauer. Ins Fahrtenbuch und PDF kommt die vollständige Adresse.</span></label>
+  </div>
+  <div class="card"><h3 style="margin-bottom:6px">Unterschrift</h3>
+  <p class="muted" style="margin-top:0">Einmal mit dem Finger unterschreiben. Die Unterschrift wird dann automatisch in jede Abrechnung über der Linie „Unterschrift“ eingesetzt. Sie bleibt nur auf diesem Handy.</p>
+  <div id="sig-view"></div>
+  <div id="sig-pad" hidden>
+    <canvas id="sig-canvas" aria-label="Unterschriftsfeld – mit dem Finger unterschreiben"></canvas>
+    <p class="muted" style="margin:6px 0 0">Mit dem Finger auf der Linie unterschreiben. Tipp: Handy quer halten, dann ist mehr Platz.</p>
+    <div class="pinrow" style="margin-top:10px"><button class="ghost" data-a="sigclr">Neu anfangen</button><button class="ghost" data-a="sigcancel">Abbrechen</button><button class="primary" data-a="sigsave">Unterschrift speichern</button></div>
+  </div>
   </div>
   <div class="card"><h3 style="margin-bottom:6px">App-PIN</h3>
   <p class="muted" style="margin-top:0" id="pin-info"></p>
@@ -404,7 +415,7 @@ function renderArchive(){
 }
 function renderSettings(){
   const s=S.settings,f=(id,v)=>{const el=$(id);if(document.activeElement!==el)el.value=v};
-  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');$('#s-privtt').checked=s.privtt!==false;renderPinSettings();
+  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');renderSig();$('#s-privtt').checked=s.privtt!==false;renderPinSettings();
 }
 
 const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.sqrt(x*x+y*y)*R};
@@ -475,6 +486,54 @@ async function calcKm(all){
     note(err?.code==='no_route'?'TomTom konnte für diese Adressen keine Route berechnen. Prüfe die Schreibweise oder trag die km selbst ein.':geoMsg(err?.code));
   }finally{calcBusy=false;const b=$('#e-calc');if(b){b.disabled=false;b.textContent='km automatisch berechnen'}}
 }
+/* ---------- Unterschrift ---------- */
+let sigCtx=null,sigDrawn=false;
+function renderSig(){
+  const v=$('#sig-view');if(!v)return;const sg=S.settings.sig;
+  if(!$('#sig-pad').hidden)return;
+  v.innerHTML=sg?.img?`<img class="sigimg" alt="Gespeicherte Unterschrift" src="${esc(sg.img)}"><label class="chk"><input type="checkbox" id="s-sigon" ${sg.on!==false?'checked':''}><span>Unterschrift automatisch ins PDF einsetzen</span></label><div class="pinrow" style="margin-top:10px"><button class="ghost" data-a="signew">Neu unterschreiben</button><button class="ghost" data-a="sigdel">Unterschrift löschen</button></div>`
+    :'<button class="primary" data-a="signew">Unterschrift hinzufügen</button>';
+}
+function sigOpen(){
+  $('#sig-view').innerHTML='';$('#sig-pad').hidden=false;
+  const c=$('#sig-canvas'),r=c.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
+  sigCtx=c.getContext('2d');sigCtx.setTransform(dpr,0,0,dpr,0,0);sigClear();
+  c.scrollIntoView({block:'center',behavior:'smooth'});
+}
+function sigClear(){
+  const c=$('#sig-canvas');if(!sigCtx)return;const w=c.width,h=c.height;
+  sigCtx.save();sigCtx.setTransform(1,0,0,1,0,0);sigCtx.clearRect(0,0,w,h);sigCtx.restore();
+  const r=c.getBoundingClientRect();sigCtx.strokeStyle='#c9ced8';sigCtx.lineWidth=1;sigCtx.beginPath();sigCtx.moveTo(16,r.height-40);sigCtx.lineTo(r.width-16,r.height-40);sigCtx.stroke();
+  sigCtx.strokeStyle='#111318';sigCtx.lineWidth=2.6;sigCtx.lineCap='round';sigCtx.lineJoin='round';sigDrawn=false;sigPts=[];
+}
+let sigPts=[],sigLast=null;
+{
+  const c=$('#sig-canvas');
+  const pt=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  c.addEventListener('pointerdown',e=>{if(!sigCtx)return;e.preventDefault();c.setPointerCapture?.(e.pointerId);sigLast=pt(e);sigCtx.beginPath();sigCtx.arc(sigLast.x,sigLast.y,1.2,0,7);sigCtx.fillStyle='#111318';sigCtx.fill();sigPts.push(sigLast);sigDrawn=true});
+  c.addEventListener('pointermove',e=>{if(!sigLast)return;e.preventDefault();const p=pt(e);sigCtx.beginPath();sigCtx.moveTo(sigLast.x,sigLast.y);sigCtx.lineTo(p.x,p.y);sigCtx.stroke();sigLast=p;sigPts.push(p)});
+  const up=()=>{sigLast=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);c.addEventListener('pointerleave',up);
+}
+async function sigSave(){
+  if(!sigDrawn||sigPts.length<8)return note('Bitte zuerst im Feld unterschreiben.');
+  /* nur die Striche ausschneiden (ohne Hilfslinie), auf max. 600×200 verkleinern, transparent */
+  const c=$('#sig-canvas'),r=c.getBoundingClientRect(),dpr=c.width/r.width;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of sigPts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
+  const pad=6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(r.width,x1+pad);y1=Math.min(r.height,y1+pad);
+  const w=x1-x0,h=y1-y0;if(w<20||h<8)return note('Die Unterschrift ist zu klein. Bitte etwas größer unterschreiben.');
+  const sc=Math.min(1,600/w,200/h),o=document.createElement('canvas');o.width=Math.round(w*sc*2);o.height=Math.round(h*sc*2);
+  const ox=o.getContext('2d');
+  /* Hilfslinie entfernen: nur dunkle Pixel übernehmen */
+  const src=sigCtx.getImageData(Math.round(x0*dpr),Math.round(y0*dpr),Math.round(w*dpr),Math.round(h*dpr));
+  for(let i=0;i<src.data.length;i+=4){const d=src.data;if(d[i]>100&&d[i+1]>100&&d[i+2]>100)d[i+3]=0}
+  const t=document.createElement('canvas');t.width=src.width;t.height=src.height;t.getContext('2d').putImageData(src,0,0);
+  ox.drawImage(t,0,0,o.width,o.height);
+  const img=o.toDataURL('image/png');
+  await put('settings',null,{...S.settings,sig:{img,w:o.width,h:o.height,on:true}});
+  $('#sig-pad').hidden=true;sigCtx=null;renderSig();note('Unterschrift gespeichert. Sie erscheint ab jetzt im PDF.');
+}
+
 /* ---------- Aktueller Standort als Start ---------- */
 function nearestKnown(lat,lon,maxM){
   const c=[];
@@ -554,10 +613,12 @@ async function makePdf(m=S.month){
     headStyles:{fontStyle:'bold',halign:'center',fontSize:8.8,cellPadding:{top:0.7,bottom:0.7,left:0.3,right:0.3},overflow:'visible',fillColor:[255,255,255],textColor:0},
     columnStyles:{0:{cellWidth:22,halign:'right'},1:{cellWidth:32.5},2:{cellWidth:32.3},3:{cellWidth:31.2},4:{cellWidth:21.8,halign:'right'},5:{cellWidth:'auto'}},
     tableLineWidth:0.45,tableLineColor:0});
-  let y=doc.lastAutoTable.finalY+12;
+  const sg=s.sig?.img&&s.sig.on!==false?s.sig:null;
+  let y=doc.lastAutoTable.finalY+(sg?15:12);
   if(y>202){doc.addPage();y=30}
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setLineWidth(0.5);
   doc.text('Unterschrift',L+0.6,y);doc.line(L+26,y+1.3,L+72,y+1.3);
+  if(sg){try{let ih=11,iw=ih*sg.w/sg.h;if(iw>44){iw=44;ih=iw*sg.h/sg.w}doc.addImage(sg.img,'PNG',L+27,y+1.6-ih,iw,ih)}catch(e){}}
   doc.text('Datum',124,y);doc.line(137,y+1.3,R,y+1.3);doc.text(shortDate(today()),R-1,y,{align:'right'});
   await saveFile(doc.output('blob'),`Fahrtkostenabrechnung_${m}.pdf`);
 }
@@ -765,6 +826,11 @@ document.addEventListener('click',async ev=>{
   else if(a==='deld'){const id=b.dataset.id;if(delArm===id){delArm=null;await del('days',id);render()}else{delArm=id;renderDays()}}
   else if(a==='calc')calcKm(true);
   else if(a==='loc')useLocation(false);
+  else if(a==='signew')sigOpen();
+  else if(a==='sigclr')sigClear();
+  else if(a==='sigcancel'){$('#sig-pad').hidden=true;sigCtx=null;renderSig()}
+  else if(a==='sigsave')sigSave();
+  else if(a==='sigdel'){if(b.dataset.arm){const{sig,...rest}=S.settings;await put('settings',null,rest);renderSig();note('Unterschrift gelöscht.')}else{b.dataset.arm='1';b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Unterschrift löschen'}},5000)}}
   else if(a==='quick'){const v=b.dataset.v;let i=e.stops.findIndex((x,j)=>j>0&&!x.address.trim());if(!e.stops[0].address.trim())i=0;if(i<0){e.stops.push({address:''});e.km.push('');i=e.stops.length-1}e.stops[i].address=v;for(const j of[i,i+1])if(j>0&&j<e.stops.length){e.km[j]='';e.auto[j]=false;if(e.tt)e.tt[j]=false}renderEditor();setTimeout(()=>calcKm(false),30)}
 });
 document.addEventListener('input',ev=>{
@@ -775,6 +841,7 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
   const t=ev.target,ds=t.dataset;
+  if(t.id==='s-sigon'){await put('settings',null,{...S.settings,sig:{...S.settings.sig,on:t.checked}});return}
   if(t.id==='s-privtt'){await put('settings',null,{...S.settings,privtt:t.checked});geoNote();return}
   if(t.id==='restore'&&t.files?.[0]){await restoreXlsx(t.files[0]);t.value='';return}
   if(ds.addr&&S.edit){clearTimeout(calcT);calcT=setTimeout(()=>calcKm(false),300)}

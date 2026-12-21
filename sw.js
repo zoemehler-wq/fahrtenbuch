@@ -1,5 +1,5 @@
 /* Fahrtenbuch – Offline-Speicher. Bei jeder neuen Version VERSION erhöhen. */
-const VERSION='fahrtenbuch-v3';
+const VERSION='fahrtenbuch-v4';
 const FILES=['./','index.html','manifest.webmanifest','streets-nrw.csv','jspdf.umd.min.js','jspdf.plugin.autotable.min.js','xlsx.full.min.js','icon-180.png','icon-192.png','icon-512.png','icon-maskable-512.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VERSION).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
