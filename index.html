@@ -122,6 +122,27 @@ ol.stops{list-style:none;margin:0;padding:0}
 .qchip:hover{border-color:var(--acc)}
 @media(max-width:640px){.quick{margin-left:0}}
 .btnlike{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px;font-weight:500;cursor:pointer}
+#lock{position:fixed;inset:0;z-index:100;background:#111318;color:#f2f4f8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+#lock[hidden]{display:none}
+#lock h2{font-size:22px;font-weight:600;text-align:center}
+#lock .lmsg{min-height:22px;font-size:14px;color:#ff9b8f;text-align:center;max-width:300px}
+#lock .lsub{font-size:14px;color:#9aa1ad;text-align:center;max-width:300px;margin-top:-10px}
+.pdots{display:flex;gap:18px;margin:6px 0}
+.pdots i{width:16px;height:16px;border-radius:99px;border:2px solid #9aa1ad;display:block}
+.pdots i.on{background:#fff;border-color:#fff}
+.pdots.shake{animation:shk .35s}
+@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px 22px}
+.pad button{width:76px;height:76px;border-radius:99px;border:0;background:rgb(255 255 255/.1);color:#fff;font-size:30px;font-weight:500;min-height:0;padding:0}
+.pad button:active{background:rgb(255 255 255/.25)}
+.pad button.t{background:none;font-size:15px}
+.pad button:disabled{opacity:.3}
+.lfoot{display:flex;gap:18px}
+.lfoot button{background:none;border:0;color:#a9b9ff;font-size:15px;min-height:40px}
+body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.locked #ac,body.locked #toast{visibility:hidden}
+.pinrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px;font-weight:400;margin-top:14px}
+.chk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 </style></head><body>
 
@@ -176,6 +197,11 @@ ol.stops{list-style:none;margin:0;padding:0}
     <label>API-Schlüssel<input id="s-ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. AbCdEf123…"></label>
     <div><button class="ghost" data-a="ttest" style="width:100%">Schlüssel testen</button></div>
   </div><p class="muted" id="tt-res" style="margin-bottom:0"></p>
+  <label class="chk"><input type="checkbox" id="s-privtt"><span><b>Datenschutz:</b> Hausnummern nicht an TomTom senden. TomTom bekommt nur Straße und Ort, die km sind dadurch minimal ungenauer. Ins Fahrtenbuch und PDF kommt die vollständige Adresse.</span></label>
+  </div>
+  <div class="card"><h3 style="margin-bottom:6px">App-PIN</h3>
+  <p class="muted" style="margin-top:0" id="pin-info"></p>
+  <div class="pinrow" id="pin-btns"></div>
   </div>
 </div>
 </section>
@@ -183,6 +209,19 @@ ol.stops{list-style:none;margin:0;padding:0}
 <footer class="wrap muted" style="font-size:12px;padding:0 16px 28px">Straßendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL), aufbereitet von OpenPLZ API · Routen und weitere Adressen: TomTom</footer>
 <datalist id="addrlist"></datalist>
 <div id="toast" class="toast" hidden></div>
+<div id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="ltitle">
+  <h2 id="ltitle">PIN eingeben</h2>
+  <p class="lsub" id="lsub"></p>
+  <div class="pdots" id="pdots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+  <p class="lmsg" id="lmsg"></p>
+  <div class="pad" id="pad">
+    <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+    <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+    <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+    <button class="t" data-k="x" id="lcancel">Abbrechen</button><button data-k="0">0</button><button class="t" data-k="b" aria-label="Löschen">⌫</button>
+  </div>
+  <div class="lfoot"><button id="lforgot" type="button">PIN vergessen?</button></div>
+</div>
 
 <script src="jspdf.umd.min.js"></script>
 <script src="jspdf.plugin.autotable.min.js"></script>
@@ -362,7 +401,7 @@ function renderArchive(){
 }
 function renderSettings(){
   const s=S.settings,f=(id,v)=>{const el=$(id);if(document.activeElement!==el)el.value=v};
-  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');
+  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');$('#s-privtt').checked=s.privtt!==false;renderPinSettings();
 }
 
 const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.sqrt(x*x+y*y)*R};
@@ -390,8 +429,11 @@ function geoMsg(code){
     no_geo:'TomTom konnte eine der Adressen nicht finden. Prüfe die Schreibweise oder trag die km selbst ein.'
   })[code]||'Die automatische Berechnung hat nicht geklappt. Trag die km bitte selbst ein.';
 }
+const privOn=()=>S.settings.privtt!==false;
+function ttAddr(a){if(!privOn())return a;const p=String(a).split(',');p[0]=p[0].replace(/\s+\d+\s*[a-zA-Z]?(\s*[-–\/]\s*\d+\s*[a-zA-Z]?)?\s*$/,'').trim();return p.join(',')}
+function geoNote(){}
 async function geocode(addr){
-  const k=norm(addr);
+  addr=ttAddr(addr);const k=norm(addr);
   if(S.geo[k])return S.geo[k];
   const j=await ttGet('/search/2/geocode/'+encodeURIComponent(addr)+'.json',{countrySet:'DE',limit:'1',lat:OB.lat,lon:OB.lon,language:'de-DE'});
   const p=j?.results?.[0]?.position;
@@ -588,10 +630,11 @@ function acRender(msg){
 }
 function acClose(){acBox.hidden=true;acItems=[];acSel=-1;acSeq++;clearTimeout(acT);acInp?.setAttribute('aria-expanded','false')}
 async function acRemote(q){
-  const key=norm(q);
+  const key=norm(q)+(privOn()?'|p':'');
   if(acCache.has(key))return{res:acCache.get(key)};
   try{
-    const j=await ttGet('/search/2/search/'+encodeURIComponent(q)+'.json',{typeahead:'true',limit:'6',countrySet:'DE',lat:OB.lat,lon:OB.lon,radius:'60000',language:'de-DE'});
+    const qq=privOn()?q.replace(/\b\d{1,4}\s*[a-zA-Z]?\b(?![\d])/g,' ').replace(/\s+/g,' ').trim():q;if(qq.length<3)return{res:[]};
+    const j=await ttGet('/search/2/search/'+encodeURIComponent(qq)+'.json',{typeahead:'true',limit:'6',countrySet:'DE',lat:OB.lat,lon:OB.lon,radius:'60000',language:'de-DE'});
     const res=(j?.results||[]).map(x=>{
       const ad=x.address||{},ff=String(ad.freeformAddress||'');
       if(!ff||!ff.includes(','))return null;
@@ -656,6 +699,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='pdf')makePdf();
   else if(a==='pdfm')makePdf(b.dataset.m);
   else if(a==='xlsx')makeXlsx();
+  else if(a==='pinset'||a==='pinchg'||a==='pinoff')pinAction(a);
   else if(a==='ttest'){const k=$('#s-ttkey');if(k&&k.value.trim()!==(S.settings.ttkey||''))await put('settings',null,{...S.settings,ttkey:k.value.trim()});testKey()}
   else if(a==='show'){S.month=b.dataset.m;S.tab='fahrten';render();scrollTo({top:0})}
   else if(a==='new'){if(!S.edit){S.edit=newEdit();if(S.edit.date.slice(0,7)!==S.month){S.month=S.edit.date.slice(0,7);render()}}S.tab='fahrten';renderTabs();renderEditor();openEd(S.edit.stops[0].address?S.edit.stops.length-1:0)}
@@ -679,18 +723,108 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
   const t=ev.target,ds=t.dataset;
+  if(t.id==='s-privtt'){await put('settings',null,{...S.settings,privtt:t.checked});geoNote();return}
   if(t.id==='restore'&&t.files?.[0]){await restoreXlsx(t.files[0]);t.value='';return}
   if(ds.addr&&S.edit){clearTimeout(calcT);calcT=setTimeout(()=>calcKm(false),300)}
   else if(['s-name','s-plate','s-zweck','s-ttkey'].includes(t.id)){await put('settings',null,{...S.settings,[t.id.slice(2)]:t.value.trim()})}
 
 });
 
+/* ---------- PIN-Sperre ---------- */
+const LSP='fahrtenbuch-pin',LSF='fahrtenbuch-pin-fehler';
+const pinData=()=>{try{return JSON.parse(localStorage.getItem(LSP)||'null')}catch(e){return null}};
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinHash(pin,salt){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:150000,hash:'SHA-256'},k,256));
+}
+async function pinSet(pin){const salt=hex(crypto.getRandomValues(new Uint8Array(16)));localStorage.setItem(LSP,JSON.stringify({salt,h:await pinHash(pin,salt)}));localStorage.removeItem(LSF)}
+async function pinOk(pin){const d=pinData();return !!d&&(await pinHash(pin,d.salt))===d.h}
+function failState(){try{return JSON.parse(localStorage.getItem(LSF)||'null')||{n:0,until:0}}catch(e){return{n:0,until:0}}}
+/* Ziffernfeld: liefert 4 Ziffern oder null (Abbrechen) */
+let padRes=null,padBuf='',padBusy=false,padMsg='';
+function padShow({title,sub='',cancel=false,forgot=false}){
+  $('#ltitle').textContent=title;$('#lsub').textContent=sub;$('#lmsg').textContent=padMsg;padMsg='';
+  $('#lcancel').style.visibility=cancel?'visible':'hidden';$('#lforgot').style.display=forgot?'':'none';
+  padBuf='';padDots();$('#lock').hidden=false;document.body.classList.add('locked');
+  return new Promise(r=>padRes=r);
+}
+function padHide(){$('#lock').hidden=true;document.body.classList.remove('locked');padRes=null}
+function padDots(){[...$('#pdots').children].forEach((d,i)=>d.classList.toggle('on',i<padBuf.length))}
+function padErr(m){padMsg=m;$('#lmsg').textContent=m;const d=$('#pdots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');padBuf='';padDots()}
+function padKey(k){
+  if(!padRes||padBusy)return;
+  if(k==='x'){const r=padRes;padRes=null;r(null);return}
+  if(k==='b'){padBuf=padBuf.slice(0,-1);padDots();return}
+  if(!/^\d$/.test(k)||padBuf.length>=4)return;
+  padBuf+=k;padDots();
+  if(padBuf.length===4){const v=padBuf,r=padRes;padRes=null;setTimeout(()=>r(v),120)}
+}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)padKey(b.dataset.k)});
+addEventListener('keydown',e=>{if($('#lock').hidden)return;if(/^\d$/.test(e.key))padKey(e.key);else if(e.key==='Backspace')padKey('b');else if(e.key==='Escape'&&$('#lcancel').style.visibility==='visible')padKey('x')});
+let unlocked=false;
+async function unlock(){
+  if(!pinData()){unlocked=true;return}
+  unlocked=false;
+  for(;;){
+    const f0=failState();if(f0.until>Date.now()&&!padMsg)padMsg=`Zu viele Fehlversuche. Bitte ${Math.ceil((f0.until-Date.now())/1000)} Sekunden warten.`;
+    const v=await padShow({title:'PIN eingeben',sub:'Fahrtenbuch ist gesperrt.',forgot:true});
+    if(v===null)continue;
+    if(failState().until>Date.now()){padErr(`Zu viele Fehlversuche. Bitte ${Math.ceil((failState().until-Date.now())/1000)} Sekunden warten.`);await sleep(600);continue}
+    padBusy=true;const ok=await pinOk(v);padBusy=false;
+    if(ok){localStorage.removeItem(LSF);padHide();unlocked=true;return}
+    const n=failState().n+1,lockMs=n>=5?Math.min(300000,30000*2**(n-5)):0;
+    localStorage.setItem(LSF,JSON.stringify({n,until:Date.now()+lockMs}));
+    padErr(lockMs?`Falsche PIN. App für ${Math.round(lockMs/1000)} Sekunden gesperrt.`:`Falsche PIN. Noch ${5-n} Versuch${5-n===1?'':'e'} bis zur Wartezeit.`);
+    await sleep(400);
+  }
+}
+$('#lforgot').addEventListener('click',async()=>{
+  if(!padRes)return;
+  const b=$('#lforgot');
+  if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Alles löschen und App zurücksetzen?';$('#lmsg').textContent='Ohne PIN kommst du nicht an deine Fahrten. Zurücksetzen löscht ALLE Fahrten auf diesem Handy. Danach kannst du eine Excel-Sicherung wiederherstellen.';setTimeout(()=>{delete b.dataset.arm;b.textContent='PIN vergessen?'},8000);return}
+  for(const k of[LS,LSD,LSP,LSF])localStorage.removeItem(k);
+  location.reload();
+});
+let hiddenAt=0;
+document.addEventListener('visibilitychange',async()=>{
+  if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(pinData())document.body.classList.add('locked')}
+  else if(pinData()&&unlocked&&Date.now()-hiddenAt>60000){acClose();await unlock()}
+  else if(unlocked&&$('#lock').hidden)document.body.classList.remove('locked');
+});
+function renderPinSettings(){
+  const has=!!pinData();
+  $('#pin-info').textContent=has?'Die App ist mit einer PIN geschützt. Sie fragt beim Öffnen danach und wieder, wenn sie länger als eine Minute im Hintergrund war.':'Schütze die App mit einer 4-stelligen PIN. Sie wird beim Öffnen abgefragt.';
+  $('#pin-btns').innerHTML=has?'<button class="ghost" data-a="pinchg">PIN ändern</button><button class="ghost" data-a="pinoff">PIN entfernen</button>':'<button class="primary" data-a="pinset">PIN festlegen</button>';
+}
+async function askNewPin(){
+  for(;;){
+    const a=await padShow({title:'Neue PIN festlegen',sub:'4 Ziffern, die du dir gut merken kannst.',cancel:true});if(a===null){padHide();return null}
+    if(/^(\d)\1{3}$/.test(a)||['1234','4321','0123','9876'].includes(a)){await padShow0('Diese PIN ist zu leicht zu erraten. Bitte eine andere wählen.');continue}
+    const b=await padShow({title:'PIN wiederholen',sub:'Zur Sicherheit noch einmal.',cancel:true});if(b===null){padHide();return null}
+    if(a===b){padHide();return a}
+    await padShow0('Die beiden PINs stimmen nicht überein. Bitte noch einmal.');
+  }
+}
+async function padShow0(m){padMsg=m;$('#lmsg').textContent=m;await sleep(300)}
+async function askCurrentPin(title){
+  for(let i=0;i<3;i++){const v=await padShow({title,sub:'Bitte deine aktuelle PIN eingeben.',cancel:true});if(v===null){padHide();return false}padBusy=true;const ok=await pinOk(v);padBusy=false;if(ok){padHide();return true}padErr('Falsche PIN.');await sleep(700)}
+  padHide();note('Falsche PIN.');return false;
+}
+async function pinAction(a){
+  if(!window.crypto?.subtle)return note('PIN-Schutz ist in diesem Browser nicht verfügbar.');
+  if(a==='pinset'){const p=await askNewPin();if(p){await pinSet(p);note('PIN festgelegt. Ab jetzt fragt die App beim Öffnen danach.')}}
+  else if(a==='pinchg'){if(!await askCurrentPin('PIN ändern'))return;const p=await askNewPin();if(p){await pinSet(p);note('Neue PIN gespeichert.')}}
+  else if(a==='pinoff'){if(!await askCurrentPin('PIN entfernen'))return;localStorage.removeItem(LSP);localStorage.removeItem(LSF);note('PIN entfernt.')}
+  unlocked=true;renderPinSettings();
+}
+
 /* Angefangene Route behalten, wenn die App geschlossen wird */
 const saveDraft=()=>{try{S.edit?localStorage.setItem(LSD,JSON.stringify(S.edit)):localStorage.removeItem(LSD)}catch(e){}};
-addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft()});
 addEventListener('pagehide',saveDraft);
+(async()=>{if(pinData()){document.body.classList.add('locked');await unlock()}else unlocked=true;boot()})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
-boot();
 }
 </script>
 </body></html>

@@ -38,6 +38,16 @@ In der alten Claude-Version: **Archiv → „Als Excel sichern“**.
 In der neuen App: **Archiv → „Sicherung wiederherstellen“** → Datei wählen.
 Doppelte Fahrten werden automatisch übersprungen.
 
+## Datenschutz
+
+- **App-PIN:** Einstellungen → „PIN festlegen“. Die App fragt beim Öffnen und
+  nach mehr als 1 Minute im Hintergrund danach. Nach 5 Fehlversuchen kommt eine Wartezeit.
+  Die PIN wird nur verschlüsselt (als Hash) gespeichert.
+  **PIN vergessen:** Die App lässt sich nur zurücksetzen. Dabei werden alle Fahrten gelöscht.
+  Danach holst du sie über die Excel-Sicherung zurück.
+- **Hausnummern nicht an TomTom:** In den Einstellungen standardmäßig an.
+  TomTom bekommt nur Straße und Ort. Fahrtenbuch und PDF behalten die volle Adresse.
+
 ## Wichtig
 
 - **Einmal im Monat „Als Excel sichern“.** Die Daten liegen nur auf dem Handy.
