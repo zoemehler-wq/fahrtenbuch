@@ -139,15 +139,40 @@ ol.stops{list-style:none;margin:0;padding:0}
 .pad button:disabled{opacity:.3}
 .lfoot{display:flex;gap:18px}
 .lfoot button{background:none;border:0;color:#a9b9ff;font-size:15px;min-height:40px}
-body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.locked #ac,body.locked #toast{visibility:hidden}
+body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.locked #ac,body.locked #toast,body.locked #sig-pad{visibility:hidden}
 .pinrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px;font-weight:400;margin-top:14px}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}
 .locbtn{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--accInk);background:var(--accSoft);border-color:transparent}
 .locbtn.busy{animation:pulse 1s infinite}
 @keyframes pulse{50%{opacity:.35}}
-#sig-canvas{display:block;width:100%;height:180px;background:#fff;border:1px solid var(--line);border-radius:12px;touch-action:none;cursor:crosshair}
+#sig-pad{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:calc(12px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+#sig-pad[hidden]{display:none}
+.sghead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}.sghead span{font-size:13px;color:var(--mute)}
+.sgwrap{position:relative;flex:1;min-height:140px;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#sig-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sgline{position:absolute;left:6%;right:6%;bottom:28%;border-top:1.5px solid #c9ced8;pointer-events:none}
+.sgbtns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+body.sigopen{overflow:hidden}
 .sigimg{display:block;max-width:100%;height:auto;max-height:110px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+.ffbtn{display:block;margin-top:8px;text-align:center;border:1px solid rgb(255 255 255/.28);color:#fff!important;border-radius:10px;padding:11px 12px;font-weight:600;text-decoration:none!important;line-height:1.25}
+.ffbtn small{display:block;font-weight:400;font-size:12px;color:#c9cede}
+.ffbtn[hidden]{display:none}
+.swatches{display:flex;gap:10px;flex-wrap:wrap}
+.swatches button{width:40px;height:40px;min-height:0;padding:0;border-radius:99px;border:3px solid transparent;box-shadow:inset 0 0 0 3px var(--card)}
+.swatches button[aria-pressed=true]{border-color:var(--ink)}
+.lrow{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.lrow .la{font-size:14px;line-height:1.3}.lrow .la small{display:block;color:var(--mute)}
+@media(max-width:520px){.lrow{grid-template-columns:minmax(0,1fr)}}
+.big body{font-size:18px}
+.big input,.big select,.big button,.big .btnlike{font-size:18px}
+.big button,.big input,.big select,.big .btnlike{min-height:52px}
+.big .qchip{min-height:44px;font-size:16px;max-width:260px}
+.big nav.tabs button{font-size:17px;min-height:46px}
+.big .day .r{font-size:17px}.big .muted{font-size:15px}.big label{font-size:16px}
+.big .aci .am{font-size:18px}.big .aci .as{font-size:15px}
+.big .leg input[data-km]{width:110px}
+.big .gobtn{min-height:60px;font-size:18px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 </style></head><body>
 
@@ -164,6 +189,7 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
       <div><span class="lbl">Ø km pro Tag</span><b id="tavg">0</b></div>
     </div>
     <div class="hbtn"><button class="primary" data-a="new">+ Fahrt eintragen</button><button class="pdf" data-a="pdf">PDF herunterladen</button></div>
+    <a id="ffbtn" class="ffbtn" target="_blank" rel="noopener" hidden></a>
     <div id="status">Lädt gespeicherte Fahrten …</div>
   </div>
 </div></header>
@@ -196,8 +222,29 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
     <label>Zweck der Fahrt<input id="s-zweck" placeholder="BeWo"></label>
   </div>
   <p class="muted">Name, Kennzeichen und Zweck der Fahrt stehen so auf dem PDF.</p></div>
+  <div class="card"><h3 style="margin-bottom:16px">Persönliche Einstellungen</h3>
+  <div class="sets">
+    <label>Navigations-App<select id="s-navApp"><option value="google">Google Maps</option><option value="apple">Apple Karten (iPhone)</option><option value="waze">Waze</option></select></label>
+    <label>„Feierabend“ fährt zu<select id="s-ffMode"><option value="first">Erster Start des Tages</option><option value="fixed">Feste Adresse</option></select></label>
+    <label id="ffAddrL">Feste Feierabend-Adresse<input id="s-ffAddr" data-ac="1" autocomplete="off" placeholder="Straße Nr., Ort"></label>
+  </div>
+  <p class="muted" id="nav-note"></p>
+  <label class="chk"><input type="checkbox" id="s-startNew"><span>Beim Öffnen direkt mit <b>„Neue Fahrt“</b> starten</span></label>
+  <h3 style="margin:22px 0 12px">Aussehen</h3>
+  <div class="sets"><label>Design<select id="s-theme"><option value="">Wie das Handy</option><option value="light">Immer hell</option><option value="dark">Immer dunkel</option></select></label></div>
+  <p class="qlbl" style="margin:14px 0 8px">Akzentfarbe</p><div class="swatches" id="swatches"></div>
+  <label class="chk"><input type="checkbox" id="s-big"><span>Große Schrift und Knöpfe</span></label>
+  </div>
+  <div class="card"><h3 style="margin-bottom:16px">Schnellwahl &amp; Orte</h3>
+  <div class="sets">
+    <label>Anzahl Ziele<select id="s-qCount"><option>4</option><option>6</option><option>8</option><option>10</option><option>12</option></select></label>
+    <label>Sortierung<select id="s-qSort"><option value="freq">Am häufigsten</option><option value="recent">Zuletzt benutzt</option><option value="abc">Alphabetisch</option></select></label>
+  </div>
+  <p class="muted">Gib häufigen Zielen einen Namen, z. B. „Jobcenter“ oder „Hausarzt Sterkrade“. Benannte Ziele stehen in der Schnellwahl immer vorne und lassen sich beim Tippen auch über den Namen finden. Die Namen bleiben nur in der App, ins PDF kommt weiterhin nur die Straße.</p>
+  <div id="labels"></div>
+  </div>
   <div class="card"><h3 style="margin-bottom:6px">TomTom-Schlüssel für automatische km</h3>
-  <p class="muted" style="margin-top:0">Kostenlos auf developer.tomtom.com. Der Schlüssel bleibt nur auf diesem Handy.</p>
+  <p class="muted" style="margin-top:0">Kostenlos auf my.tomtom.com unter „API &amp; SDK Keys“. Der Schlüssel bleibt nur auf diesem Handy.</p>
   <div class="sets" style="align-items:end">
     <label>API-Schlüssel<input id="s-ttkey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="z. B. AbCdEf123…"></label>
     <div><button class="ghost" data-a="ttest" style="width:100%">Schlüssel testen</button></div>
@@ -207,22 +254,21 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
   <div class="card"><h3 style="margin-bottom:6px">Unterschrift</h3>
   <p class="muted" style="margin-top:0">Einmal mit dem Finger unterschreiben. Die Unterschrift wird dann automatisch in jede Abrechnung über der Linie „Unterschrift“ eingesetzt. Sie bleibt nur auf diesem Handy.</p>
   <div id="sig-view"></div>
-  <div id="sig-pad" hidden>
-    <canvas id="sig-canvas" aria-label="Unterschriftsfeld – mit dem Finger unterschreiben"></canvas>
-    <p class="muted" style="margin:6px 0 0">Mit dem Finger auf der Linie unterschreiben. Tipp: Handy quer halten, dann ist mehr Platz.</p>
-    <div class="pinrow" style="margin-top:10px"><button class="ghost" data-a="sigclr">Neu anfangen</button><button class="ghost" data-a="sigcancel">Abbrechen</button><button class="primary" data-a="sigsave">Unterschrift speichern</button></div>
-  </div>
   </div>
   <div class="card"><h3 style="margin-bottom:6px">App-PIN</h3>
   <p class="muted" style="margin-top:0" id="pin-info"></p>
   <div class="pinrow" id="pin-btns"></div>
   </div>
-</div>
 </section>
 </main>
 <footer class="wrap muted" style="font-size:12px;padding:0 16px 28px">Straßendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap-Mitwirkende</a> (ODbL), aufbereitet von OpenPLZ API · Routen und weitere Adressen: TomTom</footer>
 <datalist id="addrlist"></datalist>
 <div id="toast" class="toast" hidden></div>
+<div id="sig-pad" hidden role="dialog" aria-modal="true" aria-label="Unterschreiben">
+  <div class="sghead"><b>Unterschreiben</b><span>Mit dem Finger auf der Linie unterschreiben. Quer halten gibt mehr Platz.</span></div>
+  <div class="sgwrap"><canvas id="sig-canvas" aria-label="Unterschriftsfeld"></canvas><div class="sgline"></div></div>
+  <div class="sgbtns"><button class="ghost" data-a="sigcancel">Abbrechen</button><button class="ghost" data-a="sigclr">Neu anfangen</button><button class="primary" data-a="sigsave">Speichern</button></div>
+</div>
 <div id="lock" hidden role="dialog" aria-modal="true" aria-labelledby="ltitle">
   <h2 id="ltitle">PIN eingeben</h2>
   <p class="lsub" id="lsub"></p>
@@ -259,7 +305,24 @@ const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ').trim();
 const hash=s=>{let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return 'r'+h.toString(36)+s.length.toString(36)};
 const st=s=>typeof s==='string'?s:(s?.address||s?.name||'');
 const stopKey=s=>norm(st(s));
-const navLink=s=>'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(st(s))+'&travelmode=driving';
+const NAVS={google:'Google Maps',apple:'Apple Karten',waze:'Waze'};
+const navApp=()=>NAVS[S.settings.navApp]?S.settings.navApp:'google';
+const navName=()=>NAVS[navApp()];
+const navLink=s=>{const a=encodeURIComponent(st(s));if(navApp()==='apple')return 'https://maps.apple.com/?daddr='+a+'&dirflg=d';if(navApp()==='waze')return 'https://waze.com/ul?q='+a+'&navigate=yes';return 'https://www.google.com/maps/dir/?api=1&destination='+a+'&travelmode=driving'};
+/* Apple Karten und Waze können keine Zwischenziele per Link: Navigation zum nächsten Ziel */
+const routeLink=(...stops)=>navApp()==='google'?mapsLink(...stops):navLink(stops.find((x,i)=>i>0&&st(x))||stops[stops.length-1]);
+const labelOf=a=>(S.settings.labels||{})[norm(st(a))]?.n||'';
+const dispName=a=>labelOf(a)||splitAddr(st(a)).street;
+const ACC={blau:['#3a5cff','#2c4be6','#eef1ff','#1b2242','#2a45d6','#a9b9ff'],gruen:['#1f9d55','#17834a','#e7f7ee','#13281d','#157a42','#8fdcaf'],petrol:['#0f8b8d','#0c7476','#e3f5f5','#112829','#0b6b6d','#86d6d7'],lila:['#7a4dff','#6538f0','#f1ecff','#231b40','#5b33d6','#c3b0ff'],orange:['#e8650c','#cc5708','#fff0e5','#2e1d10','#b84d05','#ffb98a'],rot:['#e0353b','#c62a30','#fdecec','#2e1617','#b8252b','#ff9fa2']};
+const ACCN={blau:'Blau',gruen:'Grün',petrol:'Petrol',lila:'Lila',orange:'Orange',rot:'Rot'};
+function applyLook(st0){
+  const s=st0||S.settings,r=document.documentElement,c=ACC[s.accent]||ACC.blau;
+  if(s.theme==='light'||s.theme==='dark')r.dataset.theme=s.theme;else delete r.dataset.theme;
+  r.style.setProperty('--acc',c[0]);r.style.setProperty('--accH',c[1]);
+  r.style.setProperty('--accSoft',`light-dark(${c[2]},${c[3]})`);r.style.setProperty('--accInk',`light-dark(${c[4]},${c[5]})`);
+  r.classList.toggle('big',!!s.big);
+}
+try{applyLook(JSON.parse(localStorage.getItem('fahrtenbuch-v1')||'{}').settings||{})}catch(e){}
 const mapsLink=(...stops)=>{const p=stops.map(st).filter(Boolean);if(p.length<2)return 'https://www.google.com/maps';const o=encodeURIComponent(p[0]),d=encodeURIComponent(p[p.length-1]),w=p.slice(1,-1).slice(0,9).map(encodeURIComponent).join('%7C');return `https://www.google.com/maps/dir/?api=1&origin=${o}&destination=${d}${w?'&waypoints='+w:''}&travelmode=driving`};
 
 /* Adresse → Straße und Ort */
@@ -289,12 +352,13 @@ function migrate(){
 async function put(kind,id,obj){if(kind==='settings')S.settings=obj;else S[kind][id]=obj;saveLocal()}
 async function del(kind,id){delete S[kind][id];saveLocal()}
 async function boot(){
-  loadLocal();
+  loadLocal();applyLook();
   try{const d=JSON.parse(localStorage.getItem(LSD)||'null');if(d?.stops){S.edit={...d,stops:d.stops.map(x=>({address:st(x)})),auto:d.auto||[],tt:d.tt||[]}}}catch(e){}
   render();
   setTimeout(()=>loadSL().catch(()=>{}),800);
   let msg='Gespeichert auf diesem Handy.';
   try{if(navigator.storage?.persist){const ok=await navigator.storage.persisted()||await navigator.storage.persist();if(ok)msg='Dauerhaft gespeichert auf diesem Handy.'}}catch(e){}
+  if(S.settings.startNew&&!S.edit){S.edit=newEdit();S.month=S.edit.date.slice(0,7);render();try{history.scrollRestoration='manual'}catch(e){}scrollTo(0,0);setTimeout(autoLocation,0);setTimeout(()=>{const i=$('#e-addr-'+(S.edit?.stops[0].address?1:0));i?.focus({preventScroll:true})},300)}
   if(!S.settings.ttkey)msg+=' Für automatische km: TomTom-Schlüssel in den Einstellungen eintragen.';
   $('#status').textContent=msg;
 }
@@ -303,6 +367,14 @@ async function boot(){
 const dayKm=d=>d.km.reduce((a,b,i)=>a+(i?num(b):0),0);
 const monthDays=(m=S.month)=>Object.values(S.days).filter(d=>d.date.startsWith(m)).sort((a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id)));
 function findKm(a,b){const k1=stopKey(a),k2=stopKey(b);if(!k1||!k2||k1===k2)return null;for(const r of Object.values(S.routes))if((r.a===k1&&r.b===k2)||(r.a===k2&&r.b===k1))return r.km;return null}
+function quickList(excl){
+  const cnt=+S.settings.qCount||8,sort=S.settings.qSort||'freq';
+  let list=addrList();
+  if(sort==='recent'){const seen=[];for(const d of Object.values(S.days).sort((a,b)=>b.date.localeCompare(a.date)||(b.ts||0)-(a.ts||0)))for(const x of[...d.stops].reverse()){const a=st(x).trim();if(a&&!a.startsWith('Unbekannt')&&!seen.includes(a))seen.push(a)}list=seen.concat(list.filter(a=>!seen.includes(a)))}
+  else if(sort==='abc')list=[...list].sort((a,b)=>dispName(a).localeCompare(dispName(b),'de'));
+  const named=list.filter(a=>labelOf(a));
+  return[...named,...list.filter(a=>!labelOf(a))].filter(a=>norm(a)!==excl).slice(0,cnt);
+}
 function addrList(){const c={};for(const d of Object.values(S.days))for(const s of d.stops){const a=st(s).trim();if(a&&!a.startsWith('Unbekannt'))c[a]=(c[a]||0)+1}for(const p of Object.values(S.places)){const a=st(p).trim();if(a)c[a]=(c[a]||0)+1}return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'de'))}
 
 /* Eine Zeile pro Arbeitstag, wie in der Abrechnung */
@@ -334,6 +406,28 @@ function renderHero(){
   $('#tstops').textContent=ds.reduce((a,d)=>a+d.stops.length-1,0);
   $('#tavg').textContent=rows.length?Math.round(km/rows.length).toLocaleString('de-DE'):'0';
   $('#listh').textContent='Fahrten im '+monName(S.month);
+  renderFF();
+}
+function todayDays(){return Object.values(S.days).filter(d=>d.date===today()).sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.id).localeCompare(String(b.id)))}
+function ffTarget(){
+  if(S.settings.ffMode==='fixed'&&(S.settings.ffAddr||'').trim())return S.settings.ffAddr.trim();
+  const t=todayDays();return t.length?st(t[0].stops[0]):'';
+}
+function renderFF(){
+  const b=$('#ffbtn');if(!b)return;
+  const from=lastDest(today()),to=ffTarget();
+  if(!from||!to||norm(from)===norm(to)){b.hidden=true;return}
+  b.hidden=false;b.href=routeLink({address:from},{address:to});
+  b.innerHTML=`Feierabend: zurück nach ${esc(dispName(to))} ↗<small>trägt die Rückfahrt ein und startet ${esc(navName())}</small>`;
+}
+async function doFeierabend(){
+  const from=lastDest(today()),to=ffTarget();if(!from||!to)return;
+  const date=today(),id=date+'-'+uid();
+  const km=findKm({address:from},{address:to});
+  const day={id,ts:Date.now(),date,stops:[{address:from},{address:to}],km:[0,km!=null?r1(km):0]};
+  await put('days',id,day);S.month=date.slice(0,7);render();
+  note('Rückfahrt eingetragen. Schönen Feierabend!');
+  if(km==null)fillKm(day);
 }
 function renderTabs(){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
   for(const t of['fahrten','archiv','einst'])$('#t-'+t).hidden=S.tab!==t}
@@ -351,8 +445,8 @@ function renderEditor(){
     h+=`<li class="stop"><span class="dot${i===0?' s':''}">${i===0?'S':i}</span><span class="kin"><input id="e-addr-${i}" data-addr="${i}" data-ac="1" placeholder="${i===0?'Start: Straße Nr., Ort':'Ziel: Straße Nr., Ort'}" value="${esc(s.address)}" autocomplete="off">${i===0?`<button class="locbtn" id="e-loc" data-a="loc" title="Aktuellen Standort als Start" aria-label="Aktuellen Standort als Start"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>`:''}${i>0?`<a class="nav" id="e-nav-${i}" target="_blank" rel="noopener" href="${esc(navLink(s))}" ${s.address?'':'hidden'}>Navigieren ↗</a>`:''}</span>${e.stops.length>2?`<button class="x" data-a="rm" data-i="${i}" aria-label="Station entfernen">×</button>`:'<span></span>'}</li>`;
   });
   const lastA=norm([...e.stops].reverse().find(x=>x.address.trim())?.address||'');
-  const quick=addrList().filter(a=>norm(a)!==lastA).slice(0,8);
-  h+=`</ol>${quick.length?`<div class="quick"><span class="qlbl">Schnellwahl</span>${quick.map(a=>`<button class="qchip" data-a="quick" data-v="${esc(a)}" title="${esc(a)}">${esc(acSplit(a)[0])}</button>`).join('')}</div>`:''}<div class="ebtns"><button class="ghost" data-a="add">+ Weitere Station</button><button class="ghost" id="e-calc" data-a="calc">km automatisch berechnen</button><button class="ghost" data-a="back">Zurück zum Start</button><button class="ghost" data-a="cancel">Abbrechen</button><button class="ghost" data-a="save">Nur speichern</button><a id="e-full" class="gobtn" target="_blank" rel="noopener">Route in Google Maps starten ↗<small>wird automatisch gespeichert</small></a></div></div>`;
+  const quick=quickList(lastA);
+  h+=`</ol>${quick.length?`<div class="quick"><span class="qlbl">Schnellwahl</span>${quick.map(a=>`<button class="qchip" data-a="quick" data-v="${esc(a)}" title="${esc(a)}">${esc(labelOf(a)||acSplit(a)[0])}</button>`).join('')}</div>`:''}<div class="ebtns"><button class="ghost" data-a="add">+ Weitere Station</button><button class="ghost" data-a="hinzur">Hin &amp; zurück</button><button class="ghost" id="e-calc" data-a="calc">km automatisch berechnen</button><button class="ghost" data-a="back">Zurück zum Start</button><button class="ghost" data-a="cancel">Abbrechen</button><button class="ghost" data-a="save">Nur speichern</button><a id="e-full" class="gobtn" target="_blank" rel="noopener">Route in ${esc(navName())} starten ↗<small>${navApp()==='google'?'wird automatisch gespeichert':'navigiert zum nächsten Ziel · wird gespeichert'}</small></a></div></div>`;
   box.innerHTML=h;refreshLegs();
 }
 function refreshLegs(){
@@ -367,7 +461,7 @@ function refreshLegs(){
     }
     if(!e.auto[i])hint.textContent=e.tt?.[i]?'berechnet (TomTom)':'';
   }
-  $('#e-full').href=mapsLink(...e.stops);
+  $('#e-full').href=routeLink(...e.stops);
   $('#e-sum').textContent=fmtKm(e.km.reduce((s,v,i)=>i?s+num(v):s,0))+' km';
 }
 async function saveEdit(o={}){
@@ -405,7 +499,7 @@ async function fillKm(day){
 let delArm=null;
 function renderDays(){
   const ds=monthDays();
-  $('#daylist').innerHTML=ds.length?'<div class="dlist">'+ds.map(d=>`<div class="day"><span class="d">${esc(deDate(d.date))}</span><span class="r">${d.stops.map(s=>esc(splitAddr(st(s)).street)).join(' → ')}</span><span class="k">${esc(fmtKm(dayKm(d)))} km</span><span class="b"><button data-a="addto" data-id="${esc(d.id)}">+ Fahrt</button><button data-a="edit" data-id="${esc(d.id)}">Bearbeiten</button><button data-a="deld" data-id="${esc(d.id)}">${delArm===d.id?'Wirklich löschen?':'Löschen'}</button></span></div>`).join('')+'</div>'
+  $('#daylist').innerHTML=ds.length?'<div class="dlist">'+ds.map(d=>`<div class="day"><span class="d">${esc(deDate(d.date))}</span><span class="r">${d.stops.map(s=>esc(dispName(s))).join(' → ')}</span><span class="k">${esc(fmtKm(dayKm(d)))} km</span><span class="b"><button data-a="addto" data-id="${esc(d.id)}">+ Fahrt</button><button data-a="edit" data-id="${esc(d.id)}">Bearbeiten</button><button data-a="deld" data-id="${esc(d.id)}">${delArm===d.id?'Wirklich löschen?':'Löschen'}</button></span></div>`).join('')+'</div>'
     :`<div class="empty">Für ${esc(monName(S.month))} sind noch keine Fahrten eingetragen. Tippe oben auf „+ Fahrt eintragen“.</div>`;
 }
 function renderArchive(){
@@ -413,9 +507,22 @@ function renderArchive(){
   $('#archlist').innerHTML=ms.length?'<div class="dlist">'+ms.map(m=>{const r=reportRows(m),km=r.reduce((a,x)=>a+x.km,0);return `<div class="arch${m===S.month?' cur':''}"><b>${esc(monName(m))}</b><span class="m muted">${r.length} Arbeitstag${r.length===1?'':'e'}</span><span class="k">${esc(km.toLocaleString('de-DE'))} km</span><span style="display:flex;gap:6px"><button data-a="show" data-m="${m}">Ansehen</button><button class="primary" data-a="pdfm" data-m="${m}">PDF</button></span></div>`}).join('')+'</div>'
     :`<div class="empty">Noch keine Fahrten gespeichert.</div>`;
 }
+function renderPersonal(){
+  const s=S.settings,f=(id,v)=>{const el=$(id);if(el&&document.activeElement!==el)el.value=v};
+  f('#s-navApp',navApp());f('#s-ffMode',s.ffMode||'first');f('#s-ffAddr',s.ffAddr||'');f('#s-theme',s.theme||'');f('#s-qCount',String(+s.qCount||8));f('#s-qSort',s.qSort||'freq');
+  $('#ffAddrL').hidden=(s.ffMode||'first')!=='fixed';
+  $('#s-startNew').checked=!!s.startNew;$('#s-big').checked=!!s.big;
+  $('#nav-note').textContent=navApp()==='google'?'Google Maps übernimmt die ganze Route mit allen Stationen.':`${navName()} kann per Link nur ein Ziel öffnen. Die App navigiert dann jeweils zum nächsten Ziel der Route.`;
+  const cur=ACC[s.accent]?s.accent:'blau';
+  $('#swatches').innerHTML=Object.keys(ACC).map(k=>`<button data-a="acc" data-c="${k}" aria-pressed="${k===cur}" aria-label="Akzentfarbe ${ACCN[k]}" title="${ACCN[k]}" style="background:${ACC[k][0]}"></button>`).join('');
+  const L=s.labels||{},top=addrList().slice(0,15);
+  for(const v of Object.values(L))if(v?.a&&!top.some(a=>norm(a)===norm(v.a)))top.push(v.a);
+  const lb=$('#labels');
+  if(!lb.contains(document.activeElement))lb.innerHTML=top.length?top.map(a=>{const[m,sb]=acSplit(a);return `<div class="lrow"><span class="la">${esc(m)}<small>${esc(sb)}</small></span><input data-lbl="${esc(a)}" value="${esc(labelOf(a))}" placeholder="Name (optional)" aria-label="Name für ${esc(m)}"></div>`}).join(''):'<p class="muted">Sobald du Fahrten eingetragen hast, erscheinen hier deine häufigsten Ziele.</p>';
+}
 function renderSettings(){
   const s=S.settings,f=(id,v)=>{const el=$(id);if(document.activeElement!==el)el.value=v};
-  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');renderSig();$('#s-privtt').checked=s.privtt!==false;renderPinSettings();
+  f('#s-name',s.name||'');f('#s-plate',s.plate||'');f('#s-zweck',s.zweck||'BeWo');f('#s-ttkey',s.ttkey||'');renderPersonal();renderSig();$('#s-privtt').checked=s.privtt!==false;renderPinSettings();
 }
 
 const dist=(a,b)=>{const R=6371e3,r=Math.PI/180,x=(b.lng-a.lng)*r*Math.cos((a.lat+b.lat)/2*r),y=(b.lat-a.lat)*r;return Math.sqrt(x*x+y*y)*R};
@@ -486,52 +593,61 @@ async function calcKm(all){
     note(err?.code==='no_route'?'TomTom konnte für diese Adressen keine Route berechnen. Prüfe die Schreibweise oder trag die km selbst ein.':geoMsg(err?.code));
   }finally{calcBusy=false;const b=$('#e-calc');if(b){b.disabled=false;b.textContent='km automatisch berechnen'}}
 }
-/* ---------- Unterschrift ---------- */
-let sigCtx=null,sigDrawn=false;
+/* ---------- Unterschrift (Vollbild, passt sich beim Drehen an) ---------- */
+let sigStrokes=[],sigCur=null,sigW=0,sigH=0,sigRef=null;
 function renderSig(){
   const v=$('#sig-view');if(!v)return;const sg=S.settings.sig;
-  if(!$('#sig-pad').hidden)return;
   v.innerHTML=sg?.img?`<img class="sigimg" alt="Gespeicherte Unterschrift" src="${esc(sg.img)}"><label class="chk"><input type="checkbox" id="s-sigon" ${sg.on!==false?'checked':''}><span>Unterschrift automatisch ins PDF einsetzen</span></label><div class="pinrow" style="margin-top:10px"><button class="ghost" data-a="signew">Neu unterschreiben</button><button class="ghost" data-a="sigdel">Unterschrift löschen</button></div>`
     :'<button class="primary" data-a="signew">Unterschrift hinzufügen</button>';
 }
+/* Striche werden in den Maßen des Feldes beim ersten Strich gespeichert und bei jeder Größenänderung unverzerrt eingepasst */
+const sigT=()=>{const r=sigRef||{w:sigW,h:sigH},s=Math.min(sigW/r.w,sigH/r.h);return{s,ox:(sigW-r.w*s)/2,oy:(sigH-r.h*s)/2}};
+function sigFit(){
+  const c=$('#sig-canvas'),r=c.getBoundingClientRect();if(!r.width||!r.height)return;
+  const dpr=Math.max(1,window.devicePixelRatio||1);
+  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);sigW=r.width;sigH=r.height;
+  sigRedraw();
+}
+function sigCtx(){const c=$('#sig-canvas'),x=c.getContext('2d'),dpr=c.width/(sigW||1);x.setTransform(dpr,0,0,dpr,0,0);x.lineCap='round';x.lineJoin='round';x.strokeStyle='#111318';x.fillStyle='#111318';x.lineWidth=Math.max(2,Math.min(3.2,sigW/220));return x}
+function sigRedraw(){
+  const c=$('#sig-canvas'),x=c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,c.width,c.height);
+  const k=sigCtx();for(const st of sigStrokes)sigPaint(k,st);
+}
+function sigPaint(k,st){
+  const t=sigT(),P=p=>[p[0]*t.s+t.ox,p[1]*t.s+t.oy];
+  if(st.length===1){const[a,b]=P(st[0]);k.beginPath();k.arc(a,b,k.lineWidth/2,0,7);k.fill();return}
+  k.beginPath();let[a,b]=P(st[0]);k.moveTo(a,b);for(let i=1;i<st.length;i++){[a,b]=P(st[i]);k.lineTo(a,b)}k.stroke();
+}
+let sigRO=null;
 function sigOpen(){
-  $('#sig-view').innerHTML='';$('#sig-pad').hidden=false;
-  const c=$('#sig-canvas'),r=c.getBoundingClientRect(),dpr=Math.max(1,window.devicePixelRatio||1);
-  c.width=Math.round(r.width*dpr);c.height=Math.round(r.height*dpr);
-  sigCtx=c.getContext('2d');sigCtx.setTransform(dpr,0,0,dpr,0,0);sigClear();
-  c.scrollIntoView({block:'center',behavior:'smooth'});
+  sigStrokes=[];sigCur=null;sigRef=null;$('#sig-pad').hidden=false;document.body.classList.add('sigopen');
+  requestAnimationFrame(sigFit);
+  if(!sigRO&&window.ResizeObserver){sigRO=new ResizeObserver(()=>{if(!$('#sig-pad').hidden)sigFit()});sigRO.observe($('#sig-canvas'))}
 }
-function sigClear(){
-  const c=$('#sig-canvas');if(!sigCtx)return;const w=c.width,h=c.height;
-  sigCtx.save();sigCtx.setTransform(1,0,0,1,0,0);sigCtx.clearRect(0,0,w,h);sigCtx.restore();
-  const r=c.getBoundingClientRect();sigCtx.strokeStyle='#c9ced8';sigCtx.lineWidth=1;sigCtx.beginPath();sigCtx.moveTo(16,r.height-40);sigCtx.lineTo(r.width-16,r.height-40);sigCtx.stroke();
-  sigCtx.strokeStyle='#111318';sigCtx.lineWidth=2.6;sigCtx.lineCap='round';sigCtx.lineJoin='round';sigDrawn=false;sigPts=[];
-}
-let sigPts=[],sigLast=null;
+function sigClose(){$('#sig-pad').hidden=true;document.body.classList.remove('sigopen');sigStrokes=[];sigCur=null;sigRef=null}
+function sigClear(){sigStrokes=[];sigCur=null;sigRef=null;sigRedraw()}
+addEventListener('orientationchange',()=>setTimeout(()=>{if(!$('#sig-pad').hidden)sigFit()},250));
+addEventListener('resize',()=>{if(!$('#sig-pad').hidden)sigFit()});
 {
   const c=$('#sig-canvas');
-  const pt=e=>{const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-  c.addEventListener('pointerdown',e=>{if(!sigCtx)return;e.preventDefault();c.setPointerCapture?.(e.pointerId);sigLast=pt(e);sigCtx.beginPath();sigCtx.arc(sigLast.x,sigLast.y,1.2,0,7);sigCtx.fillStyle='#111318';sigCtx.fill();sigPts.push(sigLast);sigDrawn=true});
-  c.addEventListener('pointermove',e=>{if(!sigLast)return;e.preventDefault();const p=pt(e);sigCtx.beginPath();sigCtx.moveTo(sigLast.x,sigLast.y);sigCtx.lineTo(p.x,p.y);sigCtx.stroke();sigLast=p;sigPts.push(p)});
-  const up=()=>{sigLast=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);c.addEventListener('pointerleave',up);
+  const pt=e=>{const r=c.getBoundingClientRect(),t=sigT();return[(e.clientX-r.left-t.ox)/t.s,(e.clientY-r.top-t.oy)/t.s]};
+  c.addEventListener('pointerdown',e=>{e.preventDefault();c.setPointerCapture?.(e.pointerId);if(!sigRef||!sigStrokes.length)sigRef={w:sigW,h:sigH};sigCur=[pt(e)];sigStrokes.push(sigCur);sigPaint(sigCtx(),sigCur)});
+  c.addEventListener('pointermove',e=>{if(!sigCur)return;e.preventDefault();const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];const k=sigCtx();for(const ev of evs){const p=pt(ev),q=sigCur[sigCur.length-1];sigCur.push(p);const t=sigT();k.beginPath();k.moveTo(q[0]*t.s+t.ox,q[1]*t.s+t.oy);k.lineTo(p[0]*t.s+t.ox,p[1]*t.s+t.oy);k.stroke()}});
+  const up=()=>{sigCur=null};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
 }
 async function sigSave(){
-  if(!sigDrawn||sigPts.length<8)return note('Bitte zuerst im Feld unterschreiben.');
-  /* nur die Striche ausschneiden (ohne Hilfslinie), auf max. 600×200 verkleinern, transparent */
-  const c=$('#sig-canvas'),r=c.getBoundingClientRect(),dpr=c.width/r.width;
-  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const p of sigPts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
-  const pad=6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(r.width,x1+pad);y1=Math.min(r.height,y1+pad);
-  const w=x1-x0,h=y1-y0;if(w<20||h<8)return note('Die Unterschrift ist zu klein. Bitte etwas größer unterschreiben.');
-  const sc=Math.min(1,600/w,200/h),o=document.createElement('canvas');o.width=Math.round(w*sc*2);o.height=Math.round(h*sc*2);
-  const ox=o.getContext('2d');
-  /* Hilfslinie entfernen: nur dunkle Pixel übernehmen */
-  const src=sigCtx.getImageData(Math.round(x0*dpr),Math.round(y0*dpr),Math.round(w*dpr),Math.round(h*dpr));
-  for(let i=0;i<src.data.length;i+=4){const d=src.data;if(d[i]>100&&d[i+1]>100&&d[i+2]>100)d[i+3]=0}
-  const t=document.createElement('canvas');t.width=src.width;t.height=src.height;t.getContext('2d').putImageData(src,0,0);
-  ox.drawImage(t,0,0,o.width,o.height);
-  const img=o.toDataURL('image/png');
-  await put('settings',null,{...S.settings,sig:{img,w:o.width,h:o.height,on:true}});
-  $('#sig-pad').hidden=true;sigCtx=null;renderSig();note('Unterschrift gespeichert. Sie erscheint ab jetzt im PDF.');
+  const pts=sigStrokes.flat();
+  if(pts.length<8)return note('Bitte zuerst unterschreiben.');
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;for(const[x,y]of pts){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
+  const w=x1-x0,h=y1-y0;if(w<30)return note('Die Unterschrift ist zu klein. Bitte etwas größer unterschreiben.');
+  /* sauber neu zeichnen: transparent, Seitenverhältnis bleibt exakt erhalten, max. 600×200 */
+  const pad=6,W=w+2*pad,H=Math.max(h,8)+2*pad,sc=Math.min(600/W,200/H);
+  const o=document.createElement('canvas');o.width=Math.round(W*sc);o.height=Math.round(H*sc);
+  const k=o.getContext('2d');k.lineCap='round';k.lineJoin='round';k.strokeStyle='#111318';k.fillStyle='#111318';k.lineWidth=Math.max(2.5,sc*2.4);
+  const T=p=>[(p[0]-x0+pad)*sc,(p[1]-y0+pad)*sc];
+  for(const st of sigStrokes){if(st.length===1){const[a,b]=T(st[0]);k.beginPath();k.arc(a,b,k.lineWidth/2,0,7);k.fill();continue}k.beginPath();let[a,b]=T(st[0]);k.moveTo(a,b);for(let i=1;i<st.length;i++){[a,b]=T(st[i]);k.lineTo(a,b)}k.stroke()}
+  await put('settings',null,{...S.settings,sig:{img:o.toDataURL('image/png'),w:o.width,h:o.height,on:true}});
+  sigClose();renderSig();note('Unterschrift gespeichert. Sie erscheint ab jetzt im PDF.');
 }
 
 /* ---------- Aktueller Standort als Start ---------- */
@@ -684,7 +800,7 @@ function acPlace(){if(!acInp||acBox.hidden)return;const r=acInp.getBoundingClien
 const acSplit=a=>{const c=a.indexOf(',');return c>0?[a.slice(0,c),a.slice(c+1).trim()]:[a,'']};
 function acLocal(q){
   const w=norm(q).split(' ').filter(Boolean);
-  return addrList().filter(a=>w.every(x=>norm(a).includes(x))).slice(0,w.length?3:6).map(a=>{const[m,sb]=acSplit(a);return{value:a,main:m,sub:sb,src:'zuletzt benutzt'}});
+  return addrList().filter(a=>w.every(x=>norm(a+' '+labelOf(a)).includes(x))).slice(0,w.length?3:6).map(a=>{const[m,sb]=acSplit(a),l=labelOf(a);return{value:a,main:l||m,sub:l?a:sb,src:l?'eigener Ort':'zuletzt benutzt'}});
 }
 /* Straßenliste NRW (OpenStreetMap), einmal geladen, danach sofort durchsuchbar */
 let SL=null,SLp=null,slGot=0;
@@ -803,7 +919,9 @@ addEventListener('resize',acPlace);addEventListener('scroll',acPlace,true);
 document.addEventListener('click',async ev=>{
   const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;renderTabs();return}
   const fl=ev.target.closest('#e-full');
-  if(fl){if(!S.edit)return;if(S.edit.stops.some(x=>!x.address.trim())){ev.preventDefault();note('Bitte zuerst bei jeder Station eine Adresse eintragen.');return}fl.href=mapsLink(...S.edit.stops);saveEdit({quick:true});return}
+  if(fl){if(!S.edit)return;if(S.edit.stops.some(x=>!x.address.trim())){ev.preventDefault();note('Bitte zuerst bei jeder Station eine Adresse eintragen.');return}fl.href=routeLink(...S.edit.stops);saveEdit({quick:true});return}
+  const ffb=ev.target.closest('#ffbtn');
+  if(ffb){doFeierabend();return}
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,e=S.edit;
   if(a!=='deld')delArm=null;
@@ -819,6 +937,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='ins'){const i=+b.dataset.i;e.stops.splice(i,0,{address:''});e.km.splice(i,0,'');e.auto.splice(i,0,false);e.km[i+1]='';e.auto[i+1]=false;renderEditor();openEd(i)}
   else if(a==='cancel'){S.edit=null;renderEditor()}
   else if(a==='add'){e.stops.push({address:''});e.km.push('');renderEditor();$('#e-addr-'+(e.stops.length-1)).focus()}
+  else if(a==='hinzur'){let L=-1;e.stops.forEach((x,j)=>{if(x.address.trim())L=j});if(L<1){note('Trag zuerst ein Ziel ein. „Hin & zurück“ fügt dann die Rückfahrt hinzu.');return}const back=e.stops[L-1].address;if(L+1<e.stops.length&&!e.stops[L+1].address.trim()){e.stops[L+1].address=back;e.km[L+1]='';e.auto[L+1]=false}else{e.stops.splice(L+1,0,{address:back});e.km.splice(L+1,0,'');e.auto.splice(L+1,0,false)}renderEditor();setTimeout(()=>calcKm(false),50)}
   else if(a==='back'){e.stops.push({...e.stops[0]});e.km.push('');e.auto[e.stops.length-1]=false;renderEditor();setTimeout(()=>calcKm(false),50)}
   else if(a==='rm'){const i=+b.dataset.i;e.stops.splice(i,1);e.km.splice(i,1);e.auto.splice(i,1);e.km[0]='';if(i<e.stops.length){e.km[i]='';e.auto[i]=false}renderEditor()}
   else if(a==='save')saveEdit();
@@ -826,9 +945,10 @@ document.addEventListener('click',async ev=>{
   else if(a==='deld'){const id=b.dataset.id;if(delArm===id){delArm=null;await del('days',id);render()}else{delArm=id;renderDays()}}
   else if(a==='calc')calcKm(true);
   else if(a==='loc')useLocation(false);
+  else if(a==='acc'){await put('settings',null,{...S.settings,accent:b.dataset.c});applyLook();renderPersonal()}
   else if(a==='signew')sigOpen();
   else if(a==='sigclr')sigClear();
-  else if(a==='sigcancel'){$('#sig-pad').hidden=true;sigCtx=null;renderSig()}
+  else if(a==='sigcancel')sigClose();
   else if(a==='sigsave')sigSave();
   else if(a==='sigdel'){if(b.dataset.arm){const{sig,...rest}=S.settings;await put('settings',null,rest);renderSig();note('Unterschrift gelöscht.')}else{b.dataset.arm='1';b.textContent='Wirklich löschen?';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Unterschrift löschen'}},5000)}}
   else if(a==='quick'){const v=b.dataset.v;let i=e.stops.findIndex((x,j)=>j>0&&!x.address.trim());if(!e.stops[0].address.trim())i=0;if(i<0){e.stops.push({address:''});e.km.push('');i=e.stops.length-1}e.stops[i].address=v;for(const j of[i,i+1])if(j>0&&j<e.stops.length){e.km[j]='';e.auto[j]=false;if(e.tt)e.tt[j]=false}renderEditor();setTimeout(()=>calcKm(false),30)}
@@ -841,6 +961,10 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
   const t=ev.target,ds=t.dataset;
+  if(['s-navApp','s-ffMode','s-ffAddr','s-startNew','s-theme','s-big','s-qCount','s-qSort'].includes(t.id)){
+    const k=t.id.slice(2),v=t.type==='checkbox'?t.checked:k==='qCount'?+t.value:t.value.trim();
+    await put('settings',null,{...S.settings,[k]:v});applyLook();renderPersonal();renderFF();if(S.edit&&['navApp','qCount','qSort'].includes(k))renderEditor();return}
+  if(ds.lbl!=null&&t.dataset.lbl){const a=t.dataset.lbl,L={...(S.settings.labels||{})},v=t.value.trim().slice(0,40);if(v)L[norm(a)]={a,n:v};else delete L[norm(a)];await put('settings',null,{...S.settings,labels:L});renderDays();renderFF();if(S.edit)renderEditor();return}
   if(t.id==='s-sigon'){await put('settings',null,{...S.settings,sig:{...S.settings.sig,on:t.checked}});return}
   if(t.id==='s-privtt'){await put('settings',null,{...S.settings,privtt:t.checked});geoNote();return}
   if(t.id==='restore'&&t.files?.[0]){await restoreXlsx(t.files[0]);t.value='';return}
