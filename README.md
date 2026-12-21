@@ -45,6 +45,10 @@ Doppelte Fahrten werden automatisch übersprungen.
   Die PIN wird nur verschlüsselt (als Hash) gespeichert.
   **PIN vergessen:** Die App lässt sich nur zurücksetzen. Dabei werden alle Fahrten gelöscht.
   Danach holst du sie über die Excel-Sicherung zurück.
+- **Standort als Start:** Ortsknopf neben dem Startfeld. Die App fragt den Standort nur ab,
+  um das Startfeld auszufüllen, und speichert ihn nicht. Zuerst sucht sie unter schon benutzten
+  Adressen in der Nähe (ohne Internet). Nur sonst fragt sie TomTom, im Datenschutz-Modus mit
+  einer auf ca. 100 m gerundeten Position.
 - **Hausnummern nicht an TomTom:** In den Einstellungen standardmäßig an.
   TomTom bekommt nur Straße und Ort. Fahrtenbuch und PDF behalten die volle Adresse.
 

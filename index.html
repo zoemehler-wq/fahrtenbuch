@@ -143,6 +143,9 @@ body.locked>header,body.locked>nav,body.locked>main,body.locked>footer,body.lock
 .pinrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .chk{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px;font-weight:400;margin-top:14px}
 .chk input{width:22px;height:22px;min-height:0;margin:0;flex:none;accent-color:var(--acc)}
+.locbtn{flex:none;width:44px;padding:0;display:grid;place-items:center;color:var(--accInk);background:var(--accSoft);border-color:transparent}
+.locbtn.busy{animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 </style></head><body>
 
@@ -334,7 +337,7 @@ function renderEditor(){
   let h=`<div class="card editor"><div class="ehead"><h3>${e.id?'Route bearbeiten':'Neue Route planen'}</h3>${!e.id&&e.fromLast?'<p class="muted" style="margin:-6px 0 0;width:100%">Start ist dein letztes Ziel von heute.</p>':''}<label>Datum<input type="date" id="e-date" value="${esc(e.date)}"></label><span class="esum" id="e-sum"></span></div><ol class="stops">`;
   e.stops.forEach((s,i)=>{
     if(i>0)h+=`<li class="leg" id="e-leg-${i}"><label>km <input id="e-km-${i}" data-km="${i}" inputmode="decimal" placeholder="0,0" value="${esc(e.km[i]??'')}"></label><a id="e-map-${i}" target="_blank" rel="noopener" href="${esc(mapsLink(e.stops[i-1],s))}">Strecke ansehen ↗</a><span class="hint" id="e-hint-${i}"></span><button class="ins" data-a="ins" data-i="${i}">+ Station dazwischen</button></li>`;
-    h+=`<li class="stop"><span class="dot${i===0?' s':''}">${i===0?'S':i}</span><span class="kin"><input id="e-addr-${i}" data-addr="${i}" data-ac="1" placeholder="${i===0?'Start: Straße Nr., Ort':'Ziel: Straße Nr., Ort'}" value="${esc(s.address)}" autocomplete="off">${i>0?`<a class="nav" id="e-nav-${i}" target="_blank" rel="noopener" href="${esc(navLink(s))}" ${s.address?'':'hidden'}>Navigieren ↗</a>`:''}</span>${e.stops.length>2?`<button class="x" data-a="rm" data-i="${i}" aria-label="Station entfernen">×</button>`:'<span></span>'}</li>`;
+    h+=`<li class="stop"><span class="dot${i===0?' s':''}">${i===0?'S':i}</span><span class="kin"><input id="e-addr-${i}" data-addr="${i}" data-ac="1" placeholder="${i===0?'Start: Straße Nr., Ort':'Ziel: Straße Nr., Ort'}" value="${esc(s.address)}" autocomplete="off">${i===0?`<button class="locbtn" id="e-loc" data-a="loc" title="Aktuellen Standort als Start" aria-label="Aktuellen Standort als Start"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>`:''}${i>0?`<a class="nav" id="e-nav-${i}" target="_blank" rel="noopener" href="${esc(navLink(s))}" ${s.address?'':'hidden'}>Navigieren ↗</a>`:''}</span>${e.stops.length>2?`<button class="x" data-a="rm" data-i="${i}" aria-label="Station entfernen">×</button>`:'<span></span>'}</li>`;
   });
   const lastA=norm([...e.stops].reverse().find(x=>x.address.trim())?.address||'');
   const quick=addrList().filter(a=>norm(a)!==lastA).slice(0,8);
@@ -472,6 +475,54 @@ async function calcKm(all){
     note(err?.code==='no_route'?'TomTom konnte für diese Adressen keine Route berechnen. Prüfe die Schreibweise oder trag die km selbst ein.':geoMsg(err?.code));
   }finally{calcBusy=false;const b=$('#e-calc');if(b){b.disabled=false;b.textContent='km automatisch berechnen'}}
 }
+/* ---------- Aktueller Standort als Start ---------- */
+function nearestKnown(lat,lon,maxM){
+  const c=[];
+  for(const a of addrList()){const g=S.geo[norm(ttAddr(a))]||S.geo[norm(a)];if(!g)continue;const d=dist({lat,lng:lon},{lat:g.lat,lng:g.lon});if(d<=maxM)c.push({a,d,k:g.lat.toFixed(5)+','+g.lon.toFixed(5)})}
+  if(!c.length)return null;
+  c.sort((x,y)=>x.d-y.d);
+  const same=c.filter(x=>x.k===c[0].k);
+  /* mehrere bekannte Adressen am selben Punkt (gleiche Straße): Straße ohne Hausnummer vorschlagen */
+  return same.length>1&&new Set(same.map(x=>norm(x.a))).size>1?{a:stripNo(c[0].a),exact:false}:{a:c[0].a,exact:true};
+}
+const stripNo=a=>{const p=String(a).split(',');p[0]=p[0].replace(/\s+\d+\s*[a-zA-Z]?(\s*[-–\/]\s*\d+\s*[a-zA-Z]?)?\s*$/,'').trim();return p.join(',')};
+async function revGeo(lat,lon){
+  const r=privOn()?3:5;
+  const j=await ttGet('/search/2/reverseGeocode/'+lat.toFixed(r)+','+lon.toFixed(r)+'.json',{language:'de-DE',radius:'150'});
+  const ad=j?.addresses?.[0]?.address||{};
+  if(!ad.streetName||!ad.postalCode||!ad.municipality)return null;
+  const num=!privOn()&&ad.streetNumber?' '+String(ad.streetNumber).split(/[^\dA-Za-z]/)[0]:'';
+  return `${ad.streetName}${num}, ${ad.postalCode} ${ad.municipality}`;
+}
+let locBusy=false;
+async function useLocation(auto){
+  const e=S.edit;if(!e||locBusy)return;
+  if(!navigator.geolocation){if(!auto)note('Standort ist auf diesem Gerät nicht verfügbar.');return}
+  locBusy=true;const b=$('#e-loc');b?.classList.add('busy');
+  try{
+    let pos;
+    try{pos=await new Promise((res,rej)=>navigator.geolocation.getCurrentPosition(res,rej,{enableHighAccuracy:true,timeout:12000,maximumAge:60000}))}
+    catch(err){if(!auto)note(err?.code===1?'Standortzugriff nicht erlaubt. Du kannst ihn in den Handy-Einstellungen für Safari bzw. Chrome freigeben.':'Standort konnte gerade nicht ermittelt werden. Bitte die Adresse eintippen.');return}
+    const lat=pos.coords.latitude,lon=pos.coords.longitude,acc=pos.coords.accuracy||50;
+    const k=nearestKnown(lat,lon,Math.min(250,Math.max(120,acc)));
+    let addr=k?.a,hint=k&&!k.exact?' – bitte Hausnummer ergänzen':'';
+    if(!addr){
+      if(!S.settings.ttkey){if(!auto)note('Kein bekannter Ort in der Nähe. Für die Adresssuche per Standort brauchst du den TomTom-Schlüssel (Einstellungen).');return}
+      try{addr=await revGeo(lat,lon)}catch(err){if(!auto)note(geoMsg(err?.code));return}
+      if(!addr){if(!auto)note('Zu deinem Standort wurde keine Adresse gefunden. Bitte eintippen.');return}
+      hint=privOn()?' – bitte prüfen und Hausnummer ergänzen':' – bitte kurz prüfen';
+    }
+    if(S.edit!==e)return;
+    if(auto&&e.stops[0].address.trim())return; /* inzwischen selbst eingetragen */
+    e.stops[0].address=addr;if(e.stops.length>1){e.km[1]='';e.auto[1]=false;if(e.tt)e.tt[1]=false}
+    renderEditor();setTimeout(()=>calcKm(false),30);
+    note('Start: '+addr+hint);
+  }finally{locBusy=false;$('#e-loc')?.classList.remove('busy')}
+}
+async function autoLocation(){
+  try{if(!S.edit||S.edit.id||S.edit.stops[0].address.trim())return;const st=await navigator.permissions?.query({name:'geolocation'});if(st?.state==='granted')useLocation(true)}catch(e){}
+}
+
 /* ---------- Datei speichern: Teilen-Menü (iPhone) oder Download ---------- */
 async function saveFile(blob,filename){
   try{
@@ -702,7 +753,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='pinset'||a==='pinchg'||a==='pinoff')pinAction(a);
   else if(a==='ttest'){const k=$('#s-ttkey');if(k&&k.value.trim()!==(S.settings.ttkey||''))await put('settings',null,{...S.settings,ttkey:k.value.trim()});testKey()}
   else if(a==='show'){S.month=b.dataset.m;S.tab='fahrten';render();scrollTo({top:0})}
-  else if(a==='new'){if(!S.edit){S.edit=newEdit();if(S.edit.date.slice(0,7)!==S.month){S.month=S.edit.date.slice(0,7);render()}}S.tab='fahrten';renderTabs();renderEditor();openEd(S.edit.stops[0].address?S.edit.stops.length-1:0)}
+  else if(a==='new'){if(!S.edit){S.edit=newEdit();if(S.edit.date.slice(0,7)!==S.month){S.month=S.edit.date.slice(0,7);render()}setTimeout(autoLocation,0)}S.tab='fahrten';renderTabs();renderEditor();openEd(S.edit.stops[0].address?S.edit.stops.length-1:0)}
   else if(a==='addto'){S.edit=loadEdit(S.days[b.dataset.id]);S.edit.stops.push({address:''});S.edit.km.push('');renderEditor();openEd(S.edit.stops.length-1)}
   else if(a==='ins'){const i=+b.dataset.i;e.stops.splice(i,0,{address:''});e.km.splice(i,0,'');e.auto.splice(i,0,false);e.km[i+1]='';e.auto[i+1]=false;renderEditor();openEd(i)}
   else if(a==='cancel'){S.edit=null;renderEditor()}
@@ -713,6 +764,7 @@ document.addEventListener('click',async ev=>{
   else if(a==='edit'){S.edit=loadEdit(S.days[b.dataset.id]);renderEditor();openEd()}
   else if(a==='deld'){const id=b.dataset.id;if(delArm===id){delArm=null;await del('days',id);render()}else{delArm=id;renderDays()}}
   else if(a==='calc')calcKm(true);
+  else if(a==='loc')useLocation(false);
   else if(a==='quick'){const v=b.dataset.v;let i=e.stops.findIndex((x,j)=>j>0&&!x.address.trim());if(!e.stops[0].address.trim())i=0;if(i<0){e.stops.push({address:''});e.km.push('');i=e.stops.length-1}e.stops[i].address=v;for(const j of[i,i+1])if(j>0&&j<e.stops.length){e.km[j]='';e.auto[j]=false;if(e.tt)e.tt[j]=false}renderEditor();setTimeout(()=>calcKm(false),30)}
 });
 document.addEventListener('input',ev=>{
