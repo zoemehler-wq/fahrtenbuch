@@ -175,6 +175,12 @@ body.sigopen{overflow:hidden}
 .big .aci .am{font-size:18px}.big .aci .as{font-size:15px}
 .big .leg input[data-km]{width:110px}
 .ehint{font-size:13px;color:var(--mute);margin:14px 0 -6px;line-height:1.4}
+.abig{width:100%;min-height:84px;font-size:24px;font-weight:700;border-radius:16px;background:var(--acc);border-color:var(--acc);color:#fff;margin-top:14px}.abig:hover{background:var(--accH)}.abig.arr{background:#17834a;border-color:#17834a}.abig:disabled{opacity:.7;font-size:18px}
+.big .abig{font-size:26px;min-height:92px}
+.arow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.arow button{flex:1 1 150px}
+.asteps li{margin:6px 0}.adrive{border-color:#17834a}.awarn{font-size:14px;background:var(--accSoft);color:var(--accInk);padding:10px 12px;border-radius:10px;margin:8px 0}
+.apend{border-color:var(--acc)}.apend label{margin-top:12px}.apend p{margin:6px 0}.aday{grid-template-columns:minmax(0,1fr) auto auto}.aday .k small{font-size:13px;font-weight:500;color:var(--mute)}
+@media(max-width:640px){.aday{grid-template-columns:minmax(0,1fr) auto}.aday .r{grid-column:1}nav.tabs .seg{width:100%}nav.tabs .seg{gap:2px}nav.tabs .seg button{flex:1 0 min-content;padding:4px 5px;font-size:13px;line-height:1.2;min-height:44px}.big nav.tabs .seg button{font-size:14.5px;padding:4px 3px}}
 .eta{grid-column:2/-1;margin:-2px 0 2px;font-size:13.5px;line-height:1.4;color:var(--mute);font-variant-numeric:tabular-nums}.eta:empty{display:none}.eta b{color:var(--ink)}.eta span{white-space:nowrap}
 .big .eta{font-size:17px}
 .big .gobtn{min-height:60px;font-size:18px}
@@ -200,7 +206,8 @@ body.sigopen{overflow:hidden}
 </div></header>
 
 <nav class="tabs"><div class="wrap"><div class="seg" role="tablist">
-  <button role="tab" data-tab="fahrten" aria-selected="true">Fahrten</button>
+  <button role="tab" data-tab="fahrten" aria-selected="true">Manuelle Eingabe</button>
+  <button role="tab" data-tab="auto" aria-selected="false">Automatische Eingabe</button>
   <button role="tab" data-tab="archiv" aria-selected="false">Archiv</button>
   <button role="tab" data-tab="einst" aria-selected="false">Einstellungen</button>
 </div></div></nav>
@@ -211,6 +218,8 @@ body.sigopen{overflow:hidden}
   <div class="sh"><h2 id="listh">Fahrten</h2></div>
   <div id="daylist"></div>
 </section>
+
+<section id="t-auto" hidden><div id="auto"></div></section>
 
 <section id="t-archiv" hidden>
   <div class="sh" style="margin-top:6px"><h2>Alle Monate</h2></div>
@@ -364,11 +373,12 @@ async function del(kind,id){delete S[kind][id];saveLocal()}
 async function boot(){
   loadLocal();applyLook();
   try{const d=JSON.parse(localStorage.getItem(LSD)||'null');if(d?.stops){S.edit={...d,stops:d.stops.map(x=>({address:st(x)})),auto:d.auto||[],tt:d.tt||[]}}}catch(e){}
-  render();
+  loadAuto();render();
   setTimeout(()=>loadSL().catch(()=>{}),800);
   let msg='Gespeichert auf diesem Handy.';
   try{if(navigator.storage?.persist){const ok=await navigator.storage.persisted()||await navigator.storage.persist();if(ok)msg='Dauerhaft gespeichert auf diesem Handy.'}}catch(e){}
   if(S.settings.startNew&&!S.edit){S.edit=newEdit();S.month=S.edit.date.slice(0,7);render();try{history.scrollRestoration='manual'}catch(e){}scrollTo(0,0);setTimeout(autoLocation,0);setTimeout(()=>{const i=$('#e-addr-'+(S.edit?.stops[0].address?1:0));i?.focus({preventScroll:true})},300)}
+  if(A.drive||A.pend.length){S.tab='auto';renderTabs();showAuto()}autoWake();
   if(!S.settings.ttkey)msg+=' Für automatische km: TomTom-Schlüssel in den Einstellungen eintragen.';
   $('#status').textContent=msg;
 }
@@ -406,7 +416,8 @@ function reportRows(m){
 }
 
 /* ---------- Anzeige ---------- */
-function render(){renderHero();renderTabs();renderEditor();renderDays();renderArchive();renderSettings();
+function showAuto(){const n=$('nav.tabs');scrollTo({top:n.previousElementSibling.offsetTop+n.previousElementSibling.offsetHeight})}
+function render(){renderAuto();renderHero();renderTabs();renderEditor();renderDays();renderArchive();renderSettings();
   $('#addrlist').innerHTML=addrList().map(a=>`<option value="${esc(a)}"></option>`).join('')}
 function renderHero(){
   const rows=reportRows(S.month),km=rows.reduce((a,r)=>a+r.km,0),ds=monthDays();
@@ -440,7 +451,7 @@ async function doFeierabend(){
   if(km==null)fillKm(day);
 }
 function renderTabs(){document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===S.tab));
-  for(const t of['fahrten','archiv','einst'])$('#t-'+t).hidden=S.tab!==t}
+  for(const t of['fahrten','auto','archiv','einst'])$('#t-'+t).hidden=S.tab!==t}
 
 function lastDest(date){const ds=Object.values(S.days).filter(d=>d.date===date).sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.id).localeCompare(String(b.id)));const d=ds[ds.length-1];return d?st(d.stops[d.stops.length-1]):''}
 function newEdit(date){date=date||today();const ld=lastDest(date);return{date,fromLast:!!ld,stops:[{address:ld},{address:''}],km:['',''],auto:[],tt:[]}}
@@ -759,6 +770,131 @@ async function autoLocation(){
   try{if(!S.edit||S.edit.id||S.edit.stops[0].address.trim())return;const st=await navigator.permissions?.query({name:'geolocation'});if(st?.state==='granted')useLocation(true)}catch(e){}
 }
 
+/* ---------- Automatische Eingabe: Standort nur bei „Losfahren“ und „Angekommen“ ---------- */
+const LSA='fahrtenbuch-auto';
+const A={day:null,drive:null,pend:[],nokm:[],last:null};
+let autoBusy='',autoRun=false,autoAgain=false;
+const hhmm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+const saveAuto=()=>{try{localStorage.setItem(LSA,JSON.stringify(A))}catch(e){note('Speichern fehlgeschlagen: Der Speicher auf dem Handy ist voll oder gesperrt.')}};
+const sideAddr=s=>(s.typed??s.addr??'').trim();
+function loadAuto(){
+  try{const j=JSON.parse(localStorage.getItem(LSA)||'null');if(j)Object.assign(A,j)}catch(e){}
+  if(A.last&&A.last.date!==today()){A.last=null;saveAuto()}
+}
+/* Einige Sekunden messen und den genauesten Wert nehmen */
+function getFix(){return new Promise((res,rej)=>{
+  if(!navigator.geolocation)return rej({code:2});
+  let best=null,done=false,id=null;
+  const end=err=>{if(done)return;done=true;clearTimeout(t);if(id!=null)navigator.geolocation.clearWatch(id);best?best.acc>500?rej({code:'coarse'}):res(best):rej(err||{code:3})};
+  const t=setTimeout(end,12000);let soon;
+  id=navigator.geolocation.watchPosition(p=>{const c=p.coords,acc=c.accuracy||50;if(!best||acc<best.acc)best={lat:c.latitude,lon:c.longitude,acc};if(best.acc<=30)end();else if(!soon&&best.acc<=500)soon=setTimeout(end,5000)},e=>{if(e.code===1||(e.code===3&&!best))end(e)},{enableHighAccuracy:true,timeout:12000,maximumAge:0});
+  if(done)navigator.geolocation.clearWatch(id);
+})}
+const fixMsg=c=>c===1?'Standortzugriff nicht erlaubt. Bitte in den Handy-Einstellungen für Safari bzw. Chrome freigeben.':c==='coarse'?'Der Standort ist zu ungenau. Bitte in den Handy-Einstellungen „Genauer Standort“ einschalten.':'Der Standort konnte gerade nicht ermittelt werden.';
+async function sideResolve(s,isStart,date){
+  if(s.addr||s.typed!=null||!s.pos||s.none)return;
+  const p=s.pos;
+  /* Losfahren dort, wo die letzte Fahrt geendet hat: gleiche Adresse, ohne Abfrage */
+  if(isStart&&A.last?.date===date&&dist({lat:p.lat,lng:p.lon},{lat:A.last.lat,lng:A.last.lon})<=250){const d=S.days[A.last.id];if(d){s.addr=st(d.stops[d.stops.length-1]);s.err='';return}}
+  const k=nearestKnown(p.lat,p.lon,Math.min(250,Math.max(120,p.acc)));
+  if(k){s.addr=k.a;s.err='';return}
+  try{const a=await revGeo(p.lat,p.lon);if(a){s.addr=a;s.err=''}else{s.none=true;s.err='none'}}catch(e){s.err=e?.code||'http'}
+}
+async function autoStore(p){
+  const a=sideAddr(p.a),b=sideAddr(p.b),km=findKm({address:a},{address:b});
+  const id=p.date+'-'+uid(),day={id,ts:p.end||Date.now(),date:p.date,stops:[{address:a},{address:b}],km:[0,km!=null?r1(km):0]};
+  await put('days',id,day);
+  A.pend=A.pend.filter(x=>x!==p);
+  if(p.b.pos&&p.b.typed==null)A.last={id,date:p.date,lat:p.b.pos.lat,lon:p.b.pos.lon};
+  if(km==null)A.nokm.push(id);
+  saveAuto();S.month=p.date.slice(0,7);render();
+  note('Fahrt eingetragen: '+dispName(a)+' → '+dispName(b));
+}
+async function autoKm(){
+  for(const id of[...A.nokm]){
+    const drop=()=>{A.nokm=A.nokm.filter(x=>x!==id);saveAuto()},d=S.days[id];
+    if(!d||d.km.some((k,i)=>i&&num(k))){drop();continue}
+    try{
+      const km=await routeKm(d.stops.map(s=>s.address)),cur=S.days[id];
+      if(cur&&norm(st(cur.stops[0]))===norm(st(d.stops[0]))&&cur.stops.length===d.stops.length&&!num(cur.km[1])&&km[0]>0){const n={...cur,km:[0,...km]};await put('days',id,n);await saveRoutes(n)}
+      drop();render();
+    }catch(e){if(['no_geo','no_route'].includes(e?.code))drop()}
+  }
+}
+async function autoProcess(){
+  if(autoRun){autoAgain=true;return}
+  autoRun=true;
+  try{do{
+    autoAgain=false;
+    for(const p of[...A.pend]){
+      await sideResolve(p.a,true,p.date);await sideResolve(p.b,false,p.date);
+      const a=sideAddr(p.a),b=sideAddr(p.b);
+      p.same=!!a&&norm(a)===norm(b);
+      if(A.pend.includes(p)&&a&&b&&!p.same&&!p.hold)await autoStore(p);
+    }
+    if(A.drive)await sideResolve(A.drive.a,true,A.drive.date);
+    saveAuto();renderAuto();
+    await autoKm();
+  }while(autoAgain)}finally{autoRun=false;renderAuto()}
+}
+async function autoStart(){
+  if(autoBusy||A.drive)return;
+  autoBusy='start';renderAuto();
+  const ts=Date.now(),date=today();
+  try{
+    let pos=null;
+    try{pos=await getFix()}catch(e){if(e?.code===1){note(fixMsg(e.code));return}note(fixMsg(e?.code)+' Die Fahrt läuft trotzdem, den Start kannst du später eintragen.')}
+    A.drive={id:uid(),ts,date,a:{pos},b:{}};saveAuto();
+  }finally{autoBusy='';renderAuto()}
+  autoProcess();
+}
+async function autoArrive(){
+  if(autoBusy||!A.drive)return;
+  autoBusy='stop';renderAuto();
+  const d=A.drive,end=Date.now();
+  try{
+    let pos=null;try{pos=await getFix()}catch(e){note(fixMsg(e?.code)+' Bitte trag das Ziel selbst ein.')}
+    if(A.drive!==d)return;
+    d.b={pos};d.end=end;A.pend.push(d);A.drive=null;saveAuto();
+  }finally{autoBusy='';renderAuto()}
+  autoProcess();
+}
+const sideHint=s=>({offline:'Kein Internet. Die Adresse wird automatisch nachgeholt, oder du trägst sie selbst ein.',rate:'TomTom antwortet gerade nicht. Die App versucht es gleich noch einmal.',http:'TomTom antwortet gerade nicht. Die App versucht es gleich noch einmal.',nokey:'Neuer Ort: Für die automatische Adresse fehlt der TomTom-Schlüssel (Einstellungen).',badkey:'TomTom lehnt den Schlüssel ab. Bitte in den Einstellungen prüfen.',none:'Hier wurde keine Straße gefunden. Bitte selbst eintragen.'})[s.err]||(s.pos?'Adresse wird gesucht …':'Kein Standort erfasst. Bitte selbst eintragen.');
+function renderAuto(){
+  const box=$('#auto');if(!box)return;
+  if(box.contains(document.activeElement)&&document.activeElement.matches('input'))return; /* beim Tippen nichts neu aufbauen */
+  const on=A.day===today()||!!A.drive,d=A.drive;let h='';
+  if(!on)h+=`<div class="card"><h3>Fahrten ohne Tippen erfassen</h3><ol class="asteps"><li>Morgens auf <b>„Arbeitstag starten“</b> tippen.</li><li>Vor jeder Fahrt auf <b>„Losfahren“</b> tippen, am Ziel auf <b>„Angekommen“</b>.</li><li>Adressen und km trägt die App selbst ein.</li></ol><button class="abig" data-a="aday">Arbeitstag starten</button></div>`;
+  else if(d){
+    const old=d.date!==today()||Date.now()-d.ts>3*3600e3,s=sideAddr(d.a);
+    h+=`<div class="card adrive"><h3>Unterwegs seit ${hhmm(d.ts)} Uhr${d.date!==today()?' ('+esc(shortDate(d.date))+')':''}</h3><p class="muted">${s?'Start: '+esc(dispName(s)):esc(sideHint(d.a))}</p>${old?'<p class="awarn"><b>„Angekommen“ vergessen?</b> Bist du nicht mehr am Ziel, tippe auf „Ziel selbst eintragen“.</p>':''}<button class="abig arr" data-a="astop" ${autoBusy?'disabled':''}>${autoBusy==='stop'?'Standort wird erfasst …':'Angekommen'}</button><div class="arow"><button class="ghost" data-a="amanual" ${autoBusy?'disabled':''}>Ziel selbst eintragen</button><button class="ghost" data-a="acancel" ${autoBusy?'disabled':''}>Fahrt verwerfen</button></div></div>`;
+  }else h+=`<div class="card"><h3>Bereit für die nächste Fahrt</h3><p class="muted">Bitte nur im Stand tippen. Der Standort wird nur bei „Losfahren“ und „Angekommen“ abgefragt, dazwischen und beim Laufen nicht.</p><button class="abig" data-a="astart" ${autoBusy?'disabled':''}>${autoBusy==='start'?'Standort wird erfasst …':'Losfahren'}</button><div class="arow"><button class="ghost" data-a="aend" ${autoBusy?'disabled':''}>Arbeitstag beenden</button></div></div>`;
+  if(on&&!(S.settings.ttkey||'').trim())h+='<p class="awarn">Ohne TomTom-Schlüssel erkennt die App nur Orte, die sie schon kennt. Du kannst ihn in den Einstellungen eintragen.</p>';
+  for(const p of A.pend){
+    const f=(k,l)=>{const s=p[k],v=sideAddr(s);return `<label>${l}<input data-ac="1" data-pend="${esc(p.id)}" data-side="${k}" autocomplete="off" placeholder="Straße Nr., Ort" value="${esc(v)}"></label>${v?'':`<p class="muted">${esc(sideHint(s))}</p>`}`};
+    h+=`<div class="card apend"><h3>Fahrt vom ${esc(shortDate(p.date))}, ${hhmm(p.ts)} Uhr: bitte ergänzen</h3>${p.same?'<p class="awarn">Start und Ziel sind gleich. Bitte korrigieren oder verwerfen.</p>':''}${f('a','Start')}${f('b','Ziel')}<div class="arow"><button class="primary" data-a="apsave" data-id="${esc(p.id)}">Fahrt speichern</button><button class="ghost" data-a="apdel" data-id="${esc(p.id)}">Verwerfen</button></div></div>`;
+  }
+  const t=todayDays();
+  if(t.length)h+=`<div class="sh"><h2>Heute</h2><b>${esc(fmtKm(t.reduce((s,x)=>s+dayKm(x),0)))} km</b></div><div class="dlist">${t.map(x=>`<div class="day aday"><span class="r">${x.stops.map(s=>esc(dispName(s))).join(' → ')}</span><span class="k">${dayKm(x)?esc(fmtKm(dayKm(x)))+' km':'<small>km fehlen</small>'}</span><span class="b"><button data-a="aedit" data-id="${esc(x.id)}">Prüfen / ändern</button></span></div>`).join('')}</div>`;
+  box.innerHTML=h;
+}
+async function autoAction(a,b){
+  if($('#auto').contains(document.activeElement))document.activeElement.blur();
+  const p=A.pend.find(x=>x.id===b.dataset.id);
+  if(a==='aday'){A.day=today();saveAuto();renderAuto();navigator.geolocation?.getCurrentPosition(()=>{},e=>{if(e.code===1)note(fixMsg(1))},{timeout:12000,maximumAge:600000})}
+  else if(a==='aend'){A.day=null;saveAuto();renderAuto();const t=todayDays();note(t.length?`Feierabend! Heute: ${t.reduce((s,d)=>s+d.stops.length-1,0)} Fahrt${t.reduce((s,d)=>s+d.stops.length-1,0)===1?'':'en'}, ${fmtKm(t.reduce((s,d)=>s+dayKm(d),0))} km.`:'Arbeitstag beendet.')}
+  else if(a==='astart')autoStart();
+  else if(a==='astop')autoArrive();
+  else if(a==='acancel'){if(A.drive&&confirm('Diese Fahrt verwerfen? Sie wird nicht eingetragen.')){A.drive=null;saveAuto();renderAuto()}}
+  else if(a==='amanual'){const d=A.drive;if(!d)return;d.b={};d.end=Date.now();d.hold=true;A.pend.push(d);A.drive=null;saveAuto();renderAuto();autoProcess()}
+  else if(a==='apsave'){if(!p)return;const x=sideAddr(p.a),y=sideAddr(p.b);if(!x||!y)return note('Bitte Start und Ziel eintragen.');if(norm(x)===norm(y))return note('Start und Ziel sind gleich.');await autoStore(p);autoProcess()}
+  else if(a==='apdel'){if(p&&confirm('Diese Fahrt verwerfen? Sie wird nicht eingetragen.')){A.pend=A.pend.filter(x=>x!==p);saveAuto();renderAuto()}}
+  else if(a==='aedit'){const d=S.days[b.dataset.id];if(!d)return;if(S.edit&&S.edit.id!==d.id&&S.edit.stops.some((s,i)=>i&&s.address.trim())&&!confirm('In der manuellen Eingabe ist noch eine Route offen, die nicht gespeichert ist. Trotzdem wechseln?'))return;S.edit=loadEdit(d);S.month=d.date.slice(0,7);S.tab='fahrten';render();openEd()}
+}
+const autoWake=()=>{if(unlocked&&document.visibilityState==='visible'){renderAuto();if(A.drive||A.pend.length||A.nokm.length)autoProcess()}};
+addEventListener('online',autoWake);document.addEventListener('visibilitychange',autoWake);
+setInterval(()=>{const r=s=>['offline','rate','http'].includes(s?.err)&&!s.addr;if(A.nokm.length||r(A.drive?.a)||A.pend.some(p=>r(p.a)||r(p.b)))autoWake()},60e3);
+
 /* ---------- Datei speichern: Teilen-Menü (iPhone) oder Download ---------- */
 async function saveFile(blob,filename){
   try{
@@ -978,7 +1114,7 @@ addEventListener('resize',acPlace);addEventListener('scroll',acPlace,true);
 
 /* ---------- Ereignisse ---------- */
 document.addEventListener('click',async ev=>{
-  const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;renderTabs();return}
+  const tb=ev.target.closest('[data-tab]');if(tb){S.tab=tb.dataset.tab;renderTabs();if(S.tab==='auto'){autoWake();showAuto()}return}
   const fl=ev.target.closest('#e-full');
   if(fl){if(!S.edit)return;if(S.edit.stops.some(x=>!x.address.trim())){ev.preventDefault();note('Bitte zuerst bei jeder Station eine Adresse eintragen.');return}fl.href=routeLink(...S.edit.stops);saveEdit({quick:true});return}
   const ffb=ev.target.closest('#ffbtn');
@@ -986,6 +1122,7 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,e=S.edit;
   if(a!=='deld')delArm=null;
+  if(['aday','aend','astart','astop','acancel','amanual','apsave','apdel','aedit'].includes(a))return autoAction(a,b);
   if(a==='prev'||a==='next'){const d=pd(S.month+'-01');d.setMonth(d.getMonth()+(a==='next'?1:-1));S.month=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
   else if(a==='pdf')makePdf();
   else if(a==='pdfm')makePdf(b.dataset.m);
@@ -1018,6 +1155,7 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('input',ev=>{
   const t=ev.target,e=S.edit,ds=t.dataset;
+  if(ds.pend){const p=A.pend.find(x=>x.id===ds.pend);if(p){p[ds.side].typed=t.value;p.hold=true;saveAuto()}return}
   if(t.id==='e-date'&&e){e.date=t.value;e.dateSet=true;refreshTimes();planTimes(600)}
   else if(ds.km&&e){e.km[+ds.km]=t.value;e.auto[+ds.km]=false;if(e.tt)e.tt[+ds.km]=false;$('#e-hint-'+ds.km).textContent='';refreshLegs()}
   else if(ds.addr&&e){const i=+ds.addr;e.stops[i].address=t.value;const n=$('#e-nav-'+i);if(n){n.href=navLink(e.stops[i]);n.hidden=!t.value.trim()}for(const j of[i,i+1])if(e.tt?.[j]){e.tt[j]=false;e.km[j]='';const k=$('#e-km-'+j);if(k)k.value=''}refreshLegs()}
@@ -1089,7 +1227,7 @@ $('#lforgot').addEventListener('click',async()=>{
   if(!padRes)return;
   const b=$('#lforgot');
   if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Alles löschen und App zurücksetzen?';$('#lmsg').textContent='Ohne PIN kommst du nicht an deine Fahrten. Zurücksetzen löscht ALLE Fahrten auf diesem Handy. Danach kannst du eine Excel-Sicherung wiederherstellen.';setTimeout(()=>{delete b.dataset.arm;b.textContent='PIN vergessen?'},8000);return}
-  for(const k of[LS,LSD,LSP,LSF])localStorage.removeItem(k);
+  for(const k of[LS,LSD,LSP,LSF,LSA])localStorage.removeItem(k);
   location.reload();
 });
 let hiddenAt=0;
