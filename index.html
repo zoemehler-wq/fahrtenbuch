@@ -926,31 +926,42 @@ async function makePdf(m=S.month){
   if(!rows.length)return note('In '+monName(m)+' gibt es keine dienstlichen Fahrten.');
   if(!window.jspdf?.jsPDF)return note('PDF-Funktion lädt noch. Bitte gleich nochmal versuchen.');
   const s=S.settings,zweck=s.zweck||'BeWo';
+  /* Immer genau eine Seite: zuerst weniger leere Zeilen, dann schrittweise kleinere Schrift */
+  const empty=Math.max(0,28-rows.length);let doc=null;
+  for(let f=1;!doc&&f>.42;f-=.04){
+    doc=pdfPage(m,rows,s,zweck,f,0);
+    for(let lo=0,hi=doc?empty:0;lo<hi;){const n=Math.ceil((lo+hi)/2),d=pdfPage(m,rows,s,zweck,f,n);if(d){doc=d;lo=n}else hi=n-1}
+  }
+  if(!doc)return note('Dieser Monat hat zu viele Stationen für eine Seite. Bitte gib kurz Bescheid.');
+  await saveFile(doc.output('blob'),`Fahrtkostenabrechnung_${m}.pdf`);
+}
+/* Zeichnet die Abrechnung mit Schriftfaktor f und n leeren Zeilen; null, wenn sie nicht auf eine Seite passt */
+function pdfPage(m,rows,s,zweck,f,n){
   const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
-  const L=8,R=289;
+  const L=8,R=289,cw=x=>x*Math.max(f,.72),pd=.7*f;
   doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.text('Fahrtkostenabrechnung',L+0.6,13);
   doc.setFontSize(10);
   doc.text('Name:',L+0.6,23);doc.setFont('helvetica','normal');doc.text(s.name||'',L+13,23);
   doc.setFont('helvetica','bold');doc.text('Monat: '+MON[+m.slice(5,7)-1],63,23);
   doc.text('Kennzeichen:',123,23);doc.setFont('helvetica','normal');doc.text(s.plate||'',148,23);
   const body=rows.map(r=>[shortDate(r.date),r.from,r.to,zweck,String(r.km),r.remark]);
-  for(let i=rows.length;i<28;i++)body.push(['','','','','','']);
+  for(let i=0;i<n;i++)body.push(['','','','','','']);
   const total=rows.reduce((a,r)=>a+r.km,0);
   body.push(['','','',{content:'Summen:',styles:{fontStyle:'bold',halign:'right'}},{content:total.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2}),styles:{fontStyle:'bold'}},'']);
   doc.autoTable({startY:27,margin:{left:L,right:297-R,top:12,bottom:10},
     head:[['Datum','Abfahrt (Ort)','Ankunft (Ort)','Zweck der Fahrt','km dienstlich','Bemerkungen']],body,theme:'grid',
-    styles:{font:'helvetica',fontSize:9.5,textColor:0,lineColor:0,lineWidth:0.2,fillColor:[255,255,255],cellPadding:{top:0.7,bottom:0.7,left:1,right:1},minCellHeight:5.2,valign:'middle'},
-    headStyles:{fontStyle:'bold',halign:'center',fontSize:8.8,cellPadding:{top:0.7,bottom:0.7,left:0.3,right:0.3},overflow:'visible',fillColor:[255,255,255],textColor:0},
-    columnStyles:{0:{cellWidth:22,halign:'right'},1:{cellWidth:32.5},2:{cellWidth:32.3},3:{cellWidth:31.2},4:{cellWidth:21.8,halign:'right'},5:{cellWidth:'auto'}},
+    styles:{font:'helvetica',fontSize:9.5*f,textColor:0,lineColor:0,lineWidth:0.2,fillColor:[255,255,255],cellPadding:{top:pd,bottom:pd,left:1,right:1},minCellHeight:5.2*f,valign:'middle'},
+    headStyles:{fontStyle:'bold',halign:'center',fontSize:8.8*f,cellPadding:{top:pd,bottom:pd,left:0.3,right:0.3},overflow:'visible',fillColor:[255,255,255],textColor:0},
+    columnStyles:{0:{cellWidth:cw(22),halign:'right'},1:{cellWidth:cw(32.5)},2:{cellWidth:cw(32.3)},3:{cellWidth:cw(31.2)},4:{cellWidth:cw(21.8),halign:'right'},5:{cellWidth:'auto'}},
     tableLineWidth:0.45,tableLineColor:0});
   const sg=s.sig?.img&&s.sig.on!==false?s.sig:null;
-  let y=doc.lastAutoTable.finalY+(sg?15:12);
-  if(y>202){doc.addPage();y=30}
+  const y=doc.lastAutoTable.finalY+(sg?15:12);
+  if(doc.internal.getNumberOfPages()>1||y>203)return null;
   doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setLineWidth(0.5);
   doc.text('Unterschrift',L+0.6,y);doc.line(L+26,y+1.3,L+72,y+1.3);
   if(sg){try{let ih=11,iw=ih*sg.w/sg.h;if(iw>44){iw=44;ih=iw*sg.h/sg.w}doc.addImage(sg.img,'PNG',L+27,y+1.6-ih,iw,ih)}catch(e){}}
   doc.text('Datum',124,y);doc.line(137,y+1.3,R,y+1.3);doc.text(shortDate(today()),R-1,y,{align:'right'});
-  await saveFile(doc.output('blob'),`Fahrtkostenabrechnung_${m}.pdf`);
+  return doc;
 }
 
 /* ---------- Excel-Sicherung ---------- */
