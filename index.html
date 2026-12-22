@@ -175,6 +175,8 @@ body.sigopen{overflow:hidden}
 .big .aci .am{font-size:18px}.big .aci .as{font-size:15px}
 .big .leg input[data-km]{width:110px}
 .ehint{font-size:13px;color:var(--mute);margin:14px 0 -6px;line-height:1.4}
+.eta{grid-column:2/-1;margin:-2px 0 2px;font-size:13.5px;line-height:1.4;color:var(--mute);font-variant-numeric:tabular-nums}.eta:empty{display:none}.eta b{color:var(--ink)}.eta span{white-space:nowrap}
+.big .eta{font-size:17px}
 .big .gobtn{min-height:60px;font-size:18px}
 .sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
 </style></head><body>
@@ -442,7 +444,7 @@ function renderTabs(){document.querySelectorAll('[data-tab]').forEach(b=>b.setAt
 
 function lastDest(date){const ds=Object.values(S.days).filter(d=>d.date===date).sort((a,b)=>(a.ts||0)-(b.ts||0)||String(a.id).localeCompare(String(b.id)));const d=ds[ds.length-1];return d?st(d.stops[d.stops.length-1]):''}
 function newEdit(date){date=date||today();const ld=lastDest(date);return{date,fromLast:!!ld,stops:[{address:ld},{address:''}],km:['',''],auto:[],tt:[]}}
-const loadEdit=d=>({id:d.id,date:d.date,stops:d.stops.map(s=>({address:st(s)})),km:d.km.map((k,i)=>i?fmtKm(k):''),auto:[],tt:[]});
+const loadEdit=d=>({id:d.id,date:d.date,stops:d.stops.map(s=>({address:st(s)})),km:d.km.map((k,i)=>i?fmtKm(k):''),auto:[],tt:[],done:d.stops.length});
 function openEd(i){const ed=$('#editor');try{ed.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}catch(x){}if(i!=null)setTimeout(()=>$('#e-addr-'+i)?.focus({preventScroll:true}),250)}
 function renderEditor(){
   const box=$('#editor'),e=S.edit;
@@ -451,12 +453,12 @@ function renderEditor(){
   let h=`<div class="card editor"><div class="ehead"><h3>${e.id?'Route bearbeiten':'Neue Route planen'}</h3>${!e.id&&e.fromLast?'<p class="muted" style="margin:-6px 0 0;width:100%">Start ist dein letztes Ziel von heute.</p>':''}<label>Datum<input type="date" id="e-date" value="${esc(e.date)}"></label><span class="esum" id="e-sum"></span></div><ol class="stops">`;
   e.stops.forEach((s,i)=>{
     if(i>0)h+=`<li class="leg" id="e-leg-${i}"><label>km <input id="e-km-${i}" data-km="${i}" inputmode="decimal" placeholder="0,0" value="${esc(e.km[i]??'')}"></label><a id="e-map-${i}" target="_blank" rel="noopener" href="${esc(mapsLink(e.stops[i-1],s))}">Strecke ansehen ↗</a><span class="hint" id="e-hint-${i}"></span><button class="ins" data-a="ins" data-i="${i}">+ Station dazwischen</button></li>`;
-    h+=`<li class="stop"><span class="dot${i===0?' s':''}">${i===0?'S':i}</span><span class="kin"><input id="e-addr-${i}" data-addr="${i}" data-ac="1" placeholder="${i===0?'Start: Straße Nr., Ort':'Ziel: Straße Nr., Ort'}" value="${esc(s.address)}" autocomplete="off">${i===0?`<button class="locbtn" id="e-loc" data-a="loc" title="Aktuellen Standort als Start" aria-label="Aktuellen Standort als Start"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>`:''}${i>0?`<a class="nav" id="e-nav-${i}" target="_blank" rel="noopener" href="${esc(navLink(s))}" ${s.address?'':'hidden'}>Navigieren ↗</a>`:''}</span>${e.stops.length>2?`<button class="x" data-a="rm" data-i="${i}" aria-label="Station entfernen">×</button>`:'<span></span>'}</li>`;
+    h+=`<li class="stop"><span class="dot${i===0?' s':''}">${i===0?'S':i}</span><span class="kin"><input id="e-addr-${i}" data-addr="${i}" data-ac="1" placeholder="${i===0?'Start: Straße Nr., Ort':'Ziel: Straße Nr., Ort'}" value="${esc(s.address)}" autocomplete="off">${i===0?`<button class="locbtn" id="e-loc" data-a="loc" title="Aktuellen Standort als Start" aria-label="Aktuellen Standort als Start"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg></button>`:''}${i>0?`<a class="nav" id="e-nav-${i}" target="_blank" rel="noopener" href="${esc(navLink(s))}" ${s.address?'':'hidden'}>Navigieren ↗</a>`:''}</span>${e.stops.length>2?`<button class="x" data-a="rm" data-i="${i}" aria-label="Station entfernen">×</button>`:'<span></span>'}${i>0?`<div class="eta" id="e-eta-${i}"></div>`:''}</li>`;
   });
   const lastA=norm([...e.stops].reverse().find(x=>x.address.trim())?.address||'');
   const quick=quickList(lastA);
   h+=`</ol>${quick.length?`<div class="quick"><span class="qlbl">Schnellwahl</span>${quick.map(a=>`<button class="qchip" data-a="quick" data-v="${esc(a)}" title="${esc(a)}">${esc(labelOf(a)||acSplit(a)[0])}</button>`).join('')}</div>`:''}${!e.id?`<p class="ehint">Trag alle Ziele des Tages nacheinander ein – oder jede Fahrt einzeln. Im PDF kommt beides in die Zeile des Tages.</p>`:''}<div class="ebtns"><button class="ghost" data-a="add">+ Nächstes Ziel</button><button class="ghost" data-a="hinzur">Hin &amp; zurück</button><button class="ghost" id="e-calc" data-a="calc">km neu berechnen</button><button class="ghost" data-a="back">Zurück zum Start</button><button class="ghost" data-a="cancel">Abbrechen</button><button class="ghost" data-a="save">Speichern ohne Navi</button><a id="e-full" class="gobtn" target="_blank" rel="noopener">Route in ${esc(navName())} starten ↗<small>${navApp()==='google'?'wird automatisch gespeichert':'navigiert zum nächsten Ziel · wird gespeichert'}</small></a></div></div>`;
-  box.innerHTML=h;refreshLegs();
+  box.innerHTML=h;refreshLegs();planTimes(900);
 }
 function refreshLegs(){
   const e=S.edit;if(!e)return;
@@ -470,7 +472,7 @@ function refreshLegs(){
     }
     if(!e.auto[i])hint.textContent=e.tt?.[i]?'berechnet (TomTom)':'';
   }
-  $('#e-full').href=routeLink(...e.stops);
+  $('#e-full').href=routeLink(...e.stops);refreshTimes();
   $('#e-sum').textContent=fmtKm(e.km.reduce((s,v,i)=>i?s+num(v):s,0))+' km';
 }
 async function saveEdit(o={}){
@@ -576,14 +578,63 @@ async function routeKm(addrs){
   const pts=[];for(const a of addrs)pts.push(await geocode(a));
   const loc=pts.map(p=>p.lat.toFixed(6)+','+p.lon.toFixed(6)).join(':');
   let j;
-  try{j=await ttGet('/routing/1/calculateRoute/'+loc+'/json',{travelMode:'car',routeType:'fastest',traffic:'false'})}
-  catch(e){if(e?.code==='rate'){await sleep(1500);j=await ttGet('/routing/1/calculateRoute/'+loc+'/json',{travelMode:'car',routeType:'fastest',traffic:'false'})}else throw e}
+  try{j=await ttGet('/routing/1/calculateRoute/'+loc+'/json',{travelMode:'car',routeType:'fastest',traffic:'false',computeTravelTimeFor:'all'})}
+  catch(e){if(e?.code==='rate'){await sleep(1500);j=await ttGet('/routing/1/calculateRoute/'+loc+'/json',{travelMode:'car',routeType:'fastest',traffic:'false',computeTravelTimeFor:'all'})}else throw e}
   const legs=j?.routes?.[0]?.legs;
   if(!Array.isArray(legs)||legs.length!==addrs.length-1)throw{code:'no_route'};
+  legs.forEach((l,i)=>{const u=l?.summary||{},s=+(u.liveTrafficIncidentsTravelTimeInSeconds??u.travelTimeInSeconds),h=+(u.historicTrafficTravelTimeInSeconds??u.travelTimeInSeconds);
+    if(s>0)times.set(timeKey(addrs[i],addrs[i+1]),{live:s,usual:h>0?h:s,at:Date.now()})});
   return legs.map(l=>r1((+l?.summary?.lengthInMeters||0)/1000));
 }
 let calcBusy=false,calcT;
-async function calcKm(all){
+/* ---------- Fahrzeit & Ankunft (nur Anzeige, wird nicht gespeichert) ---------- */
+const times=new Map(),TIME_MAX=10*60e3;let timeBusy=false,timeT;
+const timeKey=(a,b)=>norm(a)+'|'+norm(b);
+const fullAddr=a=>/,|\b\d{5}\b/.test(a);
+const fmtDur=s=>{const m=Math.max(1,Math.round(s/60));return m<60?m+' Min':Math.floor(m/60)+' Std'+(m%60?' '+m%60+' Min':'')};
+/* Schon gespeicherte Strecken (i < done) sind gefahren und zählen nicht zur Ankunftszeit */
+function refreshTimes(){
+  const e=S.edit;if(!e)return;
+  const isToday=e.date===today();let sum=0,first=true;
+  for(let i=1;i<e.stops.length;i++){
+    const el=$('#e-eta-'+i);if(!el)continue;
+    const a=e.stops[i-1].address.trim(),b=e.stops[i].address.trim(),t=a&&b?times.get(timeKey(a,b)):null,open=i>=(e.done||0);
+    let h='';
+    if(t?.live){
+      const s=isToday&&open?t.live:t.usual;h=`<span>Dauer ca. <b>${fmtDur(s)}</b></span>`;
+      if(isToday&&open&&sum!=null){sum+=s;h+=` · <span>Ankunft ca. <b>${new Date(Date.now()+sum*1000).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})} Uhr</b></span>${first?'':' (ohne Aufenthalt)'}`}
+    }else{
+      if(open)sum=null;
+      if(t?.busy)h='Fahrzeit wird berechnet …';else if(t?.fail)h='Fahrzeit gerade nicht verfügbar';
+    }
+    if(open)first=false;
+    if(el.innerHTML!==h)el.innerHTML=h;
+  }
+}
+function planTimes(ms){clearTimeout(timeT);timeT=setTimeout(calcTimes,ms)}
+async function calcTimes(){
+  const e=S.edit;if(!e||calcBusy||timeBusy||!e.date||e.date<today()||!(S.settings.ttkey||'').trim())return;
+  const ad=e.stops.map(s=>s.address.trim()),need=[];
+  for(let i=Math.max(1,e.done||0);i<ad.length;i++){
+    if(!fullAddr(ad[i-1])||!fullAddr(ad[i])||norm(ad[i-1])===norm(ad[i]))continue;
+    const t=times.get(timeKey(ad[i-1],ad[i]));
+    if(!t||Date.now()-t.at>(t.fail?60e3:TIME_MAX))need.push(i);
+  }
+  if(!need.length)return;
+  timeBusy=true;
+  const mark=(i,v)=>{const k=timeKey(ad[i-1],ad[i]),o=times.get(k);if(!o?.live||v.fail)times.set(k,v)};
+  need.forEach(i=>mark(i,{busy:true,at:Date.now()}));refreshTimes();
+  try{
+    for(let n=0;n<need.length;){let m=n;while(need[m+1]===need[m]+1)m++;
+      const part=need.slice(n,m+1);n=m+1;
+      try{await routeKm(ad.slice(part[0]-1,part[part.length-1]+1));part.forEach(i=>{if(!times.get(timeKey(ad[i-1],ad[i]))?.live)mark(i,{fail:true,at:Date.now()})})}
+      catch(x){part.forEach(i=>mark(i,{fail:true,at:Date.now()}))}
+    }
+  }finally{timeBusy=false;refreshTimes();if(S.edit)planTimes(500)}
+}
+setInterval(()=>{if(S.edit&&unlocked&&document.visibilityState==='visible'){refreshTimes();calcTimes()}},30e3);
+async function calcKm(all){try{await calcKmRun(all)}finally{calcTimes()}}
+async function calcKmRun(all){
   const e=S.edit;if(!e||calcBusy)return;
   const addrs=e.stops.map(s=>s.address.trim());
   if(addrs.some(a=>!a)){if(all)note('Bitte zuerst bei jeder Station eine Adresse eintragen.');return}
@@ -944,14 +995,14 @@ document.addEventListener('click',async ev=>{
   else if(a==='show'){S.month=b.dataset.m;S.tab='fahrten';render();scrollTo({top:0})}
   else if(a==='new'){if(!S.edit){S.edit=newEdit();if(S.edit.date.slice(0,7)!==S.month){S.month=S.edit.date.slice(0,7);render()}setTimeout(autoLocation,0)}S.tab='fahrten';renderTabs();renderEditor();openEd(S.edit.stops[0].address?S.edit.stops.length-1:0)}
   else if(a==='addto'){S.edit=loadEdit(S.days[b.dataset.id]);S.edit.stops.push({address:''});S.edit.km.push('');renderEditor();openEd(S.edit.stops.length-1)}
-  else if(a==='ins'){const i=+b.dataset.i;e.stops.splice(i,0,{address:''});e.km.splice(i,0,'');e.auto.splice(i,0,false);e.km[i+1]='';e.auto[i+1]=false;renderEditor();openEd(i)}
+  else if(a==='ins'){const i=+b.dataset.i;e.stops.splice(i,0,{address:''});e.km.splice(i,0,'');e.auto.splice(i,0,false);if(i<e.done)e.done++;e.km[i+1]='';e.auto[i+1]=false;renderEditor();openEd(i)}
   else if(a==='cancel'){S.edit=null;renderEditor()}
   else if(a==='gadd'){const n=$('#s-gName').value.trim().slice(0,40),ad=$('#s-gAddr').value.trim();if(!n||!ad){note('Bitte Name und Adresse eintragen.');return}const L={...(S.settings.labels||{})};const ex=Object.values(L).find(v=>v?.n&&v.n.toLowerCase()===n.toLowerCase()&&norm(v.a)!==norm(ad));if(ex&&!confirm(`„${n}“ gibt es schon (${ex.a}). Trotzdem einen zweiten Ort mit diesem Namen anlegen?`))return;L[norm(ad)]={a:ad,n};await put('settings',null,{...S.settings,labels:L});$('#s-gName').value='';$('#s-gAddr').value='';renderPersonal();renderDays();renderFF();if(S.edit)renderEditor();note(`„${n}“ ist im Glossar.`)}
   else if(a==='gdel'){const ad=b.dataset.v,L={...(S.settings.labels||{})},n=L[norm(ad)]?.n||ad;if(!confirm(`„${n}“ aus dem Glossar löschen? Deine eingetragenen Fahrten bleiben erhalten.`))return;delete L[norm(ad)];await put('settings',null,{...S.settings,labels:L});renderPersonal();renderDays();renderFF();if(S.edit)renderEditor()}
   else if(a==='add'){e.stops.push({address:''});e.km.push('');renderEditor();$('#e-addr-'+(e.stops.length-1)).focus()}
   else if(a==='hinzur'){let L=-1;e.stops.forEach((x,j)=>{if(x.address.trim())L=j});if(L<1){note('Trag zuerst ein Ziel ein. „Hin & zurück“ fügt dann die Rückfahrt hinzu.');return}const back=e.stops[L-1].address;if(L+1<e.stops.length&&!e.stops[L+1].address.trim()){e.stops[L+1].address=back;e.km[L+1]='';e.auto[L+1]=false}else{e.stops.splice(L+1,0,{address:back});e.km.splice(L+1,0,'');e.auto.splice(L+1,0,false)}renderEditor();setTimeout(()=>calcKm(false),50)}
   else if(a==='back'){e.stops.push({...e.stops[0]});e.km.push('');e.auto[e.stops.length-1]=false;renderEditor();setTimeout(()=>calcKm(false),50)}
-  else if(a==='rm'){const i=+b.dataset.i;e.stops.splice(i,1);e.km.splice(i,1);e.auto.splice(i,1);e.km[0]='';if(i<e.stops.length){e.km[i]='';e.auto[i]=false}renderEditor()}
+  else if(a==='rm'){const i=+b.dataset.i;e.stops.splice(i,1);e.km.splice(i,1);e.auto.splice(i,1);if(i<e.done)e.done--;e.km[0]='';if(i<e.stops.length){e.km[i]='';e.auto[i]=false}renderEditor()}
   else if(a==='save')saveEdit();
   else if(a==='edit'){S.edit=loadEdit(S.days[b.dataset.id]);renderEditor();openEd()}
   else if(a==='deld'){const id=b.dataset.id;if(delArm===id){delArm=null;await del('days',id);render()}else{delArm=id;renderDays()}}
@@ -967,7 +1018,7 @@ document.addEventListener('click',async ev=>{
 });
 document.addEventListener('input',ev=>{
   const t=ev.target,e=S.edit,ds=t.dataset;
-  if(t.id==='e-date'&&e){e.date=t.value;e.dateSet=true}
+  if(t.id==='e-date'&&e){e.date=t.value;e.dateSet=true;refreshTimes();planTimes(600)}
   else if(ds.km&&e){e.km[+ds.km]=t.value;e.auto[+ds.km]=false;if(e.tt)e.tt[+ds.km]=false;$('#e-hint-'+ds.km).textContent='';refreshLegs()}
   else if(ds.addr&&e){const i=+ds.addr;e.stops[i].address=t.value;const n=$('#e-nav-'+i);if(n){n.href=navLink(e.stops[i]);n.hidden=!t.value.trim()}for(const j of[i,i+1])if(e.tt?.[j]){e.tt[j]=false;e.km[j]='';const k=$('#e-km-'+j);if(k)k.value=''}refreshLegs()}
 });
@@ -1076,7 +1127,7 @@ async function pinAction(a){
 
 /* Angefangene Route behalten, wenn die App geschlossen wird */
 const saveDraft=()=>{try{S.edit?localStorage.setItem(LSD,JSON.stringify(S.edit)):localStorage.removeItem(LSD)}catch(e){}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft();else if(S.edit&&!S.edit.id&&!S.edit.dateSet&&S.edit.date!==today()){const d=document.activeElement;S.edit.date=today();const i=$('#e-date');if(i)i.value=today();}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveDraft();else if(S.edit&&!S.edit.id&&!S.edit.dateSet&&S.edit.date!==today()){const d=document.activeElement;S.edit.date=today();const i=$('#e-date');if(i)i.value=today();}if(document.visibilityState==='visible'&&S.edit){refreshTimes();planTimes(300)}});
 addEventListener('pagehide',saveDraft);
 (async()=>{if(pinData()){document.body.classList.add('locked');await unlock()}else unlocked=true;boot()})();
 if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
